@@ -46,16 +46,17 @@ h2{font-size:18px;margin:0 0 10px}
 input[type=text],input[type=url],input[type=date],input[type=search],select,textarea{width:100%;border:1px solid var(--line);background:#fff;border-radius:12px;padding:11px 12px;font-size:16px;min-height:46px}
 textarea{min-height:110px;resize:vertical}
 label.l{display:block;font-size:14px;color:var(--mute);margin:8px 0 4px}
-#reader{width:100%;border-radius:14px;overflow:hidden;background:#140c1b;min-height:0}
-#reader video{border-radius:14px}
-.res{border-radius:16px;padding:18px;text-align:center;margin:12px 0;color:#fff;background:#b9aec0;transition:background .2s}
-.res .n{font-size:30px;font-weight:800;line-height:1.2}
+#reader{width:100%;border-radius:14px;overflow:hidden;background:#140c1b;min-height:0;max-height:34vh}
+#reader video{border-radius:14px;max-height:34vh;object-fit:cover;width:100%!important}
+#reader img{display:none!important}
+.res{border-radius:16px;padding:12px 14px;text-align:center;margin:0 0 10px;color:#fff;background:#b9aec0;transition:background .2s}
+.res .n{font-size:28px;font-weight:800;line-height:1.2}
 .res .m{font-size:16px;opacity:.95;margin-top:4px}
 .res.ok{background:var(--ok)}.res.dup{background:var(--dup)}.res.bad{background:var(--bad)}
 .res.flash{animation:pop .35s}
 @keyframes pop{0%{transform:scale(.96)}60%{transform:scale(1.02)}100%{transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.res.flash{animation:none}.bar i{transition:none}}
-.kb{display:flex;gap:8px;align-items:center}
+.kb{display:flex;gap:8px;align-items:center;margin-top:10px}
 .kb input{flex:1}
 .hint{font-size:13px;color:var(--mute)}
 ul.list{list-style:none;margin:0;padding:0}
@@ -103,6 +104,14 @@ td.num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
 .pdfbox{position:absolute;left:-20000px;top:0;overflow:hidden;height:0}
 #ready{position:fixed;inset-inline:12px;bottom:calc(76px + env(safe-area-inset-bottom));background:#fff;border:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.18);border-radius:16px;padding:10px 12px;display:none;align-items:center;gap:10px;z-index:9}
 #ready.on{display:flex}#ready span{flex:1;font-size:15px}
+.wdrow{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.wdrow label{flex:none;font-size:14px;color:var(--mute)}
+.wdrow input{flex:1}
+.wdwarn,.hwarn{display:none;border-radius:12px;padding:8px 12px;font-weight:700;font-size:14px;margin-bottom:10px}
+.wdwarn{background:#fdf0d9;color:#93600b}
+.wdwarn.on,.hwarn.on{display:block}
+.hwarn{background:var(--sun);color:var(--night);margin:10px 0 0}
+.undo{margin-top:10px;background:rgba(255,255,255,.22);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;min-height:40px}
 #print{display:none}
 @media print{
   body{background:#fff}
@@ -131,17 +140,20 @@ td.num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
   </div>
   <div class="count"><b id="cPres">0</b><span id="cTot">من 0 طالب حضروا اليوم</span></div>
   <div class="bar"><i id="cBar"></i></div>
+  <div class="hwarn" id="hWarn"></div>
 </header>
 
 <main>
   <!-- المسح -->
   <section class="view on" id="v-scan">
     <div class="card">
+      <div class="wdrow"><label for="wd">تاريخ التسجيل</label><input type="date" id="wd"><button class="mini" id="wdToday" type="button">اليوم</button></div>
+      <div class="wdwarn" id="wdWarn"></div>
+      <div class="res" id="res"><div class="n" id="resN">جاهز للمسح</div><div class="m" id="resM">وجّه الكاميرا على بطاقة الطالب</div><button class="undo" id="undo" type="button" hidden>تراجع عن هالتسجيل</button></div>
       <div id="reader"></div>
       <div class="row" style="margin-top:10px">
         <button class="btn block" id="camBtn" type="button">تشغيل الكاميرا والمسح</button>
       </div>
-      <div class="res" id="res"><div class="n" id="resN">جاهز للمسح</div><div class="m" id="resM">وجّه الكاميرا على بطاقة الطالب</div></div>
       <div class="kb">
         <input type="text" id="kb" inputmode="none" autocomplete="off" placeholder="قارئ بلوتوث أو اكتب رقم الطالب" aria-label="رقم الطالب">
         <button class="mini" id="kbGo" type="button">تسجيل</button>
@@ -300,6 +312,7 @@ const prettyDate = ds => { try { const [y, m, d] = ds.split('-').map(Number); re
 const HADITH = ['إنما الأعمال بالنيات', 'حديث جبريل: الإسلام والإيمان والإحسان', 'بني الإسلام على خمس', 'إن أحدكم يجمع خلقه في بطن أمه', 'من أحدث في أمرنا هذا ما ليس منه', 'إن الحلال بيّن وإن الحرام بيّن', 'الدين النصيحة', 'أُمرت أن أقاتل الناس', 'ما نهيتكم عنه فاجتنبوه', 'إن الله طيب لا يقبل إلا طيبًا', 'دع ما يريبك إلى ما لا يريبك', 'من حسن إسلام المرء تركه ما لا يعنيه', 'لا يؤمن أحدكم حتى يحب لأخيه', 'لا يحل دم امرئ مسلم إلا بإحدى ثلاث', 'من كان يؤمن بالله واليوم الآخر فليقل خيرًا', 'لا تغضب', 'إن الله كتب الإحسان على كل شيء', 'اتق الله حيثما كنت', 'احفظ الله يحفظك', 'إذا لم تستح فاصنع ما شئت', 'قل آمنت بالله ثم استقم', 'أرأيت إذا صليت المكتوبات', 'الطهور شطر الإيمان', 'يا عبادي إني حرمت الظلم على نفسي', 'ذهب أهل الدثور بالأجور', 'كل سُلامى من الناس عليه صدقة', 'البر حسن الخلق', 'فعليكم بسنتي وسنة الخلفاء الراشدين', 'أخبرني بعمل يدخلني الجنة', 'إن الله فرض فرائض فلا تضيعوها', 'ازهد في الدنيا يحبك الله', 'لا ضرر ولا ضرار', 'لو يعطى الناس بدعواهم', 'من رأى منكم منكرًا فليغيره', 'لا تحاسدوا ولا تناجشوا', 'من نفّس عن مؤمن كربة', 'إن الله كتب الحسنات والسيئات', 'من عادى لي وليًا فقد آذنته بالحرب', 'إن الله تجاوز لي عن أمتي الخطأ والنسيان', 'كن في الدنيا كأنك غريب', 'لا يؤمن أحدكم حتى يكون هواه تبعًا لما جئت به', 'يا ابن آدم إنك ما دعوتني ورجوتني'];
 const hName = h => h ? 'الحديث ' + h + ': ' + (HADITH[h - 1] || '') : '';
 const lvClass = l => 'lv lv-' + String(l || '').split(' ')[0];
+const workDate = () => (document.getElementById('wd') && document.getElementById('wd').value) || today();
 let S = { students: [], att: {}, mem: {}, queue: [], url: '', device: '', teacher: '', lastSync: '', err: '' };
 function load() { try { const j = localStorage.getItem(LS); if (j) S = Object.assign(S, JSON.parse(j)); } catch (e) {} if (!S.mem) S.mem = {}; }
 function save() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { toast('تعذّر الحفظ على الجهاز', true); } }
@@ -334,6 +347,7 @@ function nextId() { let m = 1000; for (const s of S.students) { const n = parseI
 const recent = [];
 function feedback(kind, name, msg) {
   const r = $('#res'); r.className = 'res ' + kind; void r.offsetWidth; r.classList.add('flash');
+  if (kind !== 'ok') { $('#undo').hidden = true; undoInfo = null; }
   $('#resN').textContent = name; $('#resM').textContent = msg;
   recent.unshift({ kind, name, msg, t: nowT() }); if (recent.length > 12) recent.pop();
   renderRecent();
@@ -341,13 +355,22 @@ function feedback(kind, name, msg) {
 function handleCode(raw) {
   const code = normDigits(raw).trim().replace(/\s+/g, '');
   if (!code) return;
-  const st = byId(code), d = today();
+  const st = byId(code), d = workDate();
   if (!st) { feedback('bad', 'رمز غير معروف', 'الرقم ' + code + ' مو موجود بقائمة الطلاب'); beep('bad'); return; }
   const day = S.att[d] || (S.att[d] = {});
   if (day[code]) { feedback('dup', st.name, 'مسجّل مسبقًا الساعة ' + day[code]); beep('dup'); return; }
   day[code] = nowT();
-  S.queue.push({ op: 'add', date: d, id: code, name: st.name, group: st.group || '', time: day[code], device: S.device || '' });
-  save(); feedback('ok', st.name, 'تم تسجيل الحضور ' + day[code]); beep('ok'); renderHead(); renderAtt(); scheduleSync();
+  const past = d !== today();
+  S.queue.push({ op: 'add', date: d, id: code, name: st.name, group: st.group || '', time: day[code], device: (S.device || '') + (past ? ' (تاريخ ' + d + ')' : '') });
+  save(); feedback('ok', st.name, 'تم تسجيل الحضور ' + (past ? 'بتاريخ ' + prettyDate(d) : day[code])); beep('ok'); renderHead(); renderAtt(); scheduleSync();
+  showUndo(code, d);
+}
+let undoT = null, undoInfo = null;
+function showUndo(id, d) { undoInfo = { id, d }; $('#undo').hidden = false; clearTimeout(undoT); undoT = setTimeout(() => { $('#undo').hidden = true; undoInfo = null; }, 15000); }
+function doUndo() {
+  if (!undoInfo) return; const { id, d } = undoInfo; const st = byId(id);
+  setPresent(id, d, false); $('#undo').hidden = true; undoInfo = null; clearTimeout(undoT);
+  feedback('dup', st ? st.name : id, 'انلغى التسجيل'); beep('dup');
 }
 function setPresent(id, d, on) {
   const st = byId(id); if (!st) return;
@@ -375,7 +398,7 @@ function updCam() { $('#camBtn').textContent = camOn ? 'إيقاف الكامي�
 
 /* ---------- المزامنة ---------- */
 let syncing = false, syncT = null;
-function scheduleSync(ms) { clearTimeout(syncT); syncT = setTimeout(sync, ms ?? 1200); }
+function scheduleSync(ms) { clearTimeout(syncT); syncT = setTimeout(sync, ms ?? 300); }
 async function api(payload) {
   const r = await fetch(S.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload), redirect: 'follow' });
   const j = await r.json(); if (!j.ok) throw new Error(j.error || 'خطأ من الجدول'); return j;
@@ -384,12 +407,17 @@ async function sync(date) {
   if (!S.url || syncing) { updSync(); return; }
   if (!navigator.onLine) { S.err = 'لا يوجد إنترنت'; updSync(); return; }
   syncing = true; updSync();
-  const d = date || today();
+  const d = date || workDate();
   try {
     const batch = S.queue.slice(0, 300);
     const j = await api({ action: 'sync', items: batch, date: d });
     S.queue.splice(0, batch.length);
     if (Array.isArray(j.students) && !S.queue.some(q => q.op === 'student' || q.op === 'delstudent')) S.students = j.students;
+    if (j.present) {
+      // طالب سجّلناه هون بس كان مسجّل قبل من جوال تاني
+      const dupes = batch.filter(it => it.op === 'add' && it.date === d && j.present[it.id] && j.present[it.id] < it.time);
+      if (dupes.length) toast(dupes.map(it => it.name).join('، ') + (dupes.length > 1 ? ' كانوا' : ' كان') + ' مسجّلين من جهاز تاني الساعة ' + j.present[dupes[0].id]);
+    }
     if (j.present) {
       if (!S.queue.length) S.att[d] = j.present;
       else S.att[d] = Object.assign({}, j.present, S.att[d] || {});
@@ -415,14 +443,26 @@ function updSync() {
     (S.err ? 'آخر خطأ: ' + S.err + ' — ' : '') + 'بانتظار الإرسال: ' + q + (S.lastSync ? ' — آخر مزامنة ' + S.lastSync : '');
 }
 window.addEventListener('online', () => scheduleSync(200));
-setInterval(() => { if (S.url && (S.queue.length || document.visibilityState === 'visible')) sync(); }, 45000);
+// مزامنة شبه لحظية: كل 5 ثواني والتطبيق مفتوح على المسح أو الحضور أو التسميع، وكل 30 ثانية بباقي الشاشات
+let lastAuto = 0;
+setInterval(() => {
+  if (!S.url || syncing || document.visibilityState !== 'visible') return;
+  const live = ['v-scan', 'v-att', 'v-mem'].some(id => document.getElementById(id).classList.contains('on'));
+  const gap = (S.queue.length || live) ? 5000 : 30000;
+  if (Date.now() - lastAuto >= gap) { lastAuto = Date.now(); sync(); }
+}, 1000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.url) { lastAuto = Date.now(); sync(); } });
 
 /* ---------- العرض ---------- */
 function renderHead() {
-  const d = today(), p = Object.keys(S.att[d] || {}).filter(byId).length, n = S.students.length;
-  $('#hdate').textContent = prettyDate(d);
-  $('#cPres').textContent = p; $('#cTot').textContent = 'من ' + n + ' طالب حضروا اليوم';
+  const d = workDate(), isToday = d === today(), p = Object.keys(S.att[d] || {}).filter(byId).length, n = S.students.length;
+  $('#hdate').textContent = prettyDate(today());
+  $('#cPres').textContent = p; $('#cTot').textContent = 'من ' + n + ' طالب حضروا ' + (isToday ? 'اليوم' : 'بتاريخ ' + prettyDate(d));
   $('#cBar').style.width = (n ? Math.round(p * 100 / n) : 0) + '%';
+  const w = isToday ? '' : 'انتبه: عم تسجّل على تاريخ ' + prettyDate(d) + ' (مو اليوم)';
+  $('#hWarn').textContent = w; $('#hWarn').classList.toggle('on', !isToday);
+  $('#wdWarn').textContent = w; $('#wdWarn').classList.toggle('on', !isToday);
+  $('#wdToday').style.display = isToday ? 'none' : '';
 }
 function renderRecent() {
   $('#recent').innerHTML = recent.length ? recent.map(r => `<li><span class="av ${r.kind === 'ok' ? 'p' : ''}">${r.kind === 'ok' ? '✓' : r.kind === 'dup' ? '٢' : '!'}</span><span class="who"><b>${esc(r.name)}</b><small>${esc(r.msg)}</small></span><span class="tag">${esc(r.t)}</span></li>`).join('') : '<li class="empty">لسا ما في مسحات بهالجلسة</li>';
@@ -610,6 +650,20 @@ async function makePdf(D) {
     }).from(box).outputPdf('blob');
   } finally { wrap.remove(); window.scrollTo(sx, sy); }
 }
+// الـ PDF المصمم بيطلع من جدول Google (العربي فيه مضمون)
+async function serverPdf(kind) {
+  if (!S.url) throw new Error('لازم تربط التطبيق بالجدول من الإعدادات لتطلع ملفات PDF');
+  if (!navigator.onLine) throw new Error('ملف PDF بيحتاج إنترنت');
+  if (S.queue.length) await sync();
+  const payload = { action: 'pdf', kind };
+  if (kind === 'day') payload.date = $('#repDate').value || today();
+  if (kind === 'pf') payload.id = pfId;
+  const j = await api(payload);
+  if (!j.b64) throw new Error('ما رجع ملف من الجدول');
+  const bin = atob(j.b64), arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], { type: 'application/pdf' });
+}
 function makeXlsx(sheets) {
   if (!window.XLSX) throw new Error('مكتبة Excel ما تحمّلت، افتح التطبيق مرة مع إنترنت');
   const wb = XLSX.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] };
@@ -648,9 +702,10 @@ async function runAct(kind, act, btn) {
   if (busy) return;
   const D = docFor(kind); if (!D) return;
   if (act === 'print') { if (kind === 'pf') $('#pfDlg').classList.remove('on'); $('#print').innerHTML = D.html; renderBarcodes($('#print')); setTimeout(() => { try { window.print(); } catch (e) { toast('الطباعة مو مدعومة هون، استعمل حفظ PDF', true); } }, 300); return; }
-  busy = true; const old = btn.textContent; btn.textContent = 'لحظة…'; btn.disabled = true;
+  busy = true; const old = btn.textContent; btn.textContent = 'عم يتجهز…'; btn.disabled = true;
   try {
-    if (act === 'sharePdf' || act === 'savePdf') await output(await makePdf(D), D.name + '.pdf', act === 'sharePdf');
+    if ((act === 'sharePdf' || act === 'savePdf') && kind !== 'cards') await output(await serverPdf(kind), D.name + '.pdf', act === 'sharePdf');
+    else if (act === 'sharePdf' || act === 'savePdf') await output(await makePdf(D), D.name + '.pdf', act === 'sharePdf');
     else if (act === 'shareXls' || act === 'saveXls') await output(makeXlsx(D.sheets), D.name + '.xlsx', act === 'shareXls');
   } catch (e) { toast(String(e.message || e), true); }
   btn.textContent = old; btn.disabled = false; busy = false;
@@ -673,7 +728,7 @@ $('#camBtn').onclick = toggleCam;
 $('#kb').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); handleCode(e.target.value); e.target.value = ''; } });
 $('#kbGo').onclick = () => { handleCode($('#kb').value); $('#kb').value = ''; $('#kb').focus(); };
 function renderNameRes() {
-  const q = normDigits($('#nameQ').value.trim()), d = today(), day = S.att[d] || {};
+  const q = normDigits($('#nameQ').value.trim()), d = workDate(), day = S.att[d] || {};
   if (!q) { $('#nameRes').innerHTML = ''; return; }
   const list = sorted().filter(s => s.name.includes(q) || s.id.includes(q)).slice(0, 8);
   $('#nameRes').innerHTML = list.length ? list.map(s => `<li><span class="av ${day[s.id] ? 'p' : ''}">${esc(s.name.trim()[0] || '؟')}</span><span class="who"><b>${esc(s.name)}</b><small>${esc(s.id)}${s.group ? ' · ' + esc(s.group) : ''}</small></span>${day[s.id] ? `<span class="tag p">${esc(day[s.id])}</span>` : `<button class="btn" type="button" data-nm="${esc(s.id)}" style="flex:none;padding:8px 14px">حاضر</button>`}</li>`).join('') : '<li class="empty">ما في طالب بهالاسم</li>';
@@ -715,13 +770,17 @@ $('#bkIn').onchange = async e => {
 $('#wipe').onclick = () => { if (S.queue.length && !confirm('في ' + S.queue.length + ' عملية لسا ما انبعتت للجدول. متأكد؟')) return; if (!confirm('بدك تمسح كل البيانات من هالجهاز؟ (الجدول ما بيتأثر)')) return; const url = S.url, device = S.device; S = { students: [], att: {}, mem: {}, queue: [], url, device, teacher: S.teacher || '', lastSync: '', err: '' }; save(); renderAll(); toast('انمسحت البيانات'); };
 
 /* ---------- البداية ---------- */
-$('#attDate').value = today(); $('#repDate').value = today(); $('#memDate').value = today();
+$('#wd').value = today(); $('#attDate').value = today(); $('#repDate').value = today(); $('#memDate').value = today();
+function setWorkDate(d) { $('#wd').value = d; $('#attDate').value = d; $('#memDate').value = d; $('#repDate').value = d; renderAll(); renderNameRes(); if (S.url) sync(d); }
+$('#wd').onchange = () => setWorkDate($('#wd').value || today());
+$('#wdToday').onclick = () => setWorkDate(today());
+$('#undo').onclick = doUndo;
 $('#url').value = S.url || ''; $('#dev').value = S.device || '';
 renderAll(); renderRecent();
 setTimeout(() => $('#kb').focus(), 300);
 if (S.url) scheduleSync(500);
 let lastDay = today();
-setInterval(() => { if (today() !== lastDay) { lastDay = today(); $('#attDate').value = lastDay; $('#repDate').value = lastDay; $('#memDate').value = lastDay; renderAll(); } }, 60000);
+setInterval(() => { if (today() !== lastDay) { const wasToday = workDate() === lastDay; lastDay = today(); if (wasToday) setWorkDate(lastDay); else renderAll(); } }, 60000);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>

@@ -894,17 +894,27 @@ function cardQR(x, id, X, Y, size, mm) {
   const q = qrcode(0, 'H'); q.addData(id); q.make();
   const n = q.getModuleCount(), c = size / n;
   x.fillStyle = '#fff'; x.fillRect(X - c * 2, Y - c * 2, size + c * 4, size + c * 4);
-  x.fillStyle = '#000';
-  for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect(Math.floor(X + k * c), Math.floor(Y + r * c), Math.ceil(c), Math.ceil(c));
+  // شكل "مربعات ناعمة": زوايا مدورة بالأخضر الغامق، والعيون التلاتة مرسومة لحالها
+  const QC = '#1d5c3a', eye = (r, k) => (r < 7 && k < 7) || (r < 7 && k >= n - 7) || (r >= n - 7 && k < 7);
+  x.fillStyle = QC;
+  for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k) && !eye(r, k)) {
+    roundPath(x, X + k * c + c * .06, Y + r * c + c * .06, c * .88, c * .88, c * .3); x.fill();
+  }
+  [[0, 0], [0, n - 7], [n - 7, 0]].forEach(([r, k]) => {
+    const ex = X + k * c, ey = Y + r * c, s7 = 7 * c;
+    x.fillStyle = QC; roundPath(x, ex, ey, s7, s7, s7 * .22); x.fill();
+    x.fillStyle = '#fff'; roundPath(x, ex + c, ey + c, s7 - 2 * c, s7 - 2 * c, s7 * .15); x.fill();
+    x.fillStyle = QC; roundPath(x, ex + 2 * c, ey + 2 * c, 3 * c, 3 * c, c * .8); x.fill();
+  });
   const bw = size * 0.42, bh = size * 0.19, bx = X + size / 2 - bw / 2, by = Y + size / 2 - bh / 2;
   x.fillStyle = '#fff'; x.fillRect(bx - c * .5, by - c * .5, bw + c, bh + c);
-  x.strokeStyle = '#000'; x.lineWidth = mm(.35); roundPath(x, bx, by, bw, bh, mm(.8)); x.fillStyle = '#fff'; x.fill(); x.stroke();
-  x.fillStyle = '#000'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'ltr';
+  x.strokeStyle = CC.gold; x.lineWidth = mm(.45); roundPath(x, bx, by, bw, bh, mm(.8)); x.fillStyle = '#fff'; x.fill(); x.stroke();
+  x.fillStyle = '#a87a1e'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'ltr';
   fitFont(x, id, bw * 0.85, bh * 0.8, 'bold'); x.fillText(id, X + size / 2, Y + size / 2 + bh * 0.05);
   x.textBaseline = 'alphabetic'; x.direction = 'rtl';
 }
 /** يرسم بطاقة وحدة على canvas لحالها (بقياس الورقة كاملة) */
-function drawBadge(s, mm) {
+function drawBadge(s, mm, nameSize) {
   const W = Math.round(mm(CARD.vw + 2 * CARD.hid)), H = Math.round(mm(CARD.vh + 2 * CARD.hid));
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
   const hd = mm(CARD.hid), vx = hd, vy = hd, vw = mm(CARD.vw), vh = mm(CARD.vh), inset = mm(1.6);
@@ -919,11 +929,12 @@ function drawBadge(s, mm) {
   x.strokeStyle = CC.gold; x.lineWidth = mm(.5); x.beginPath(); x.moveTo(vx + vw - mm(32), vy + mm(18)); x.lineTo(vx + vw - mm(32), vy + mm(47)); x.stroke();
   const cx0 = vx + mm(11), cx1 = vx + vw - mm(34), cx = (cx0 + cx1) / 2;
   x.fillStyle = CC.green; x.textAlign = 'center'; x.direction = 'rtl';
-  // الاسم: إذا قصير بيجي فوق الـ QR، وإذا طويل بياخد عرض البطاقة كله (فوق الشعار كمان)
-  let sz = fitFont(x, s.name, cx1 - cx0 + mm(2), mm(7), 'bold'), nx = cx;
-  if (sz < mm(5.5)) { const n0 = vx + mm(12), n1 = vx + vw - mm(5); sz = fitFont(x, s.name, n1 - n0, mm(7), 'bold'); nx = (n0 + n1) / 2; }
-  x.fillText(s.name, nx, vy + mm(11.8));
-  try { const qs = mm(34); cardQR(x, s.id, cx - qs / 2, vy + mm(15), qs, mm); } catch (e) {}
+  // الاسم: نفس المكان ونفس الحجم لكل البطاقات (بالنص فوق البطاقة كلها)
+  const n0 = vx + mm(12), n1 = vx + vw - mm(6);
+  let sz = nameSize || mm(6.5); x.font = 'bold ' + sz + 'px ' + CFONT;
+  if (x.measureText(s.name).width > n1 - n0) sz = fitFont(x, s.name, n1 - n0, sz, 'bold');
+  x.font = 'bold ' + sz + 'px ' + CFONT; x.fillText(s.name, (n0 + n1) / 2, vy + mm(10.5));
+  try { const qs = mm(31); cardQR(x, s.id, cx - qs / 2, vy + mm(17), qs, mm); } catch (e) {}
   const mq = mqName(mqOf(s));
   x.fillStyle = CC.green; x.textAlign = 'center'; x.direction = 'rtl';
   fitFont(x, mq, vw - mm(30), mm(4.3), 'bold'); x.fillText(mq, vx + vw / 2 - mm(4), vy + vh - mm(4.4));
@@ -939,6 +950,10 @@ function cardPages(list) {
   const rot = b.cols * b.rows > a.cols * a.rows, L = rot ? b : a;
   const pw = mm(rot ? chMM : cwMM), ph = mm(rot ? cwMM : chMM), g = mm(CARD.gap), per = L.cols * L.rows;
   const left = (W - (L.cols * pw + (L.cols - 1) * g)) / 2, top = (H - (L.rows * ph + (L.rows - 1) * g)) / 2;
+  // حجم واحد للأسماء: أكبر حجم بيساع أطول اسم (بين 4.5 و 6.5 ملم)
+  const mx = document.createElement('canvas').getContext('2d'), nameW = mm(CARD.vw - 18);
+  let nameSize = mm(6.5);
+  list.forEach(s => { let z = nameSize; do { mx.font = 'bold ' + z + 'px ' + CFONT; if (mx.measureText(s.name).width <= nameW) break; z -= 1; } while (z > mm(4.5)); nameSize = Math.min(nameSize, z); });
   const pages = [];
   for (let p = 0; p < list.length; p += per) {
     const c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -947,7 +962,7 @@ function cardPages(list) {
     items.forEach((s, i) => {
       const col = i % L.cols, row = Math.floor(i / L.cols);
       const X = W - left - (col + 1) * pw - col * g, Y = top + row * (ph + g);
-      const card = drawBadge(s, mm);
+      const card = drawBadge(s, mm, nameSize);
       if (rot) { x.save(); x.translate(X + pw, Y); x.rotate(Math.PI / 2); x.drawImage(card, 0, 0); x.restore(); }
       else x.drawImage(card, X, Y);
     });

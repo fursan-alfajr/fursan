@@ -95,6 +95,14 @@ td.num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
 .dlg h3{margin:0;font-size:20px}
 .x{border:0;background:#efe7ee;border-radius:50%;width:40px;height:40px;font-size:20px;cursor:pointer;flex:none}
 .note{font-size:14px;color:var(--ink);background:#f7f3f0;border-radius:10px;padding:6px 10px;margin-top:4px}
+.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.acts .wide{grid-column:1/-1}
+.noshare [data-act^=share]{display:none}
+.noshare .acts .btn.alt{background:var(--night);color:#fff}
+.btn:disabled{opacity:.6}
+.pdfbox{position:fixed;left:-20000px;top:0;background:#fff;color:#000;font-family:Tajawal,Tahoma,sans-serif;padding:4px}
+#ready{position:fixed;inset-inline:12px;bottom:calc(76px + env(safe-area-inset-bottom));background:#fff;border:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.18);border-radius:16px;padding:10px 12px;display:none;align-items:center;gap:10px;z-index:9}
+#ready.on{display:flex}#ready span{flex:1;font-size:15px}
 #print{display:none}
 @media print{
   body{background:#fff}
@@ -138,8 +146,10 @@ td.num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
         <input type="text" id="kb" inputmode="none" autocomplete="off" placeholder="قارئ بلوتوث أو اكتب رقم الطالب" aria-label="رقم الطالب">
         <button class="mini" id="kbGo" type="button">تسجيل</button>
       </div>
-      <p class="hint">مع قارئ البلوتوث: خلي المؤشر بهالخانة وامسح ورا بعض. لتكتب الرقم بإيدك اضغط مطولًا على الخانة أو استعمل زر "إدخال يدوي".</p>
-      <button class="mini" id="manualKb" type="button">إدخال يدوي بلوحة المفاتيح</button>
+      <button class="mini" id="manualKb" type="button" style="margin-top:6px">كتابة الرقم بلوحة المفاتيح</button>
+      <label class="l" for="nameQ">نسي البطاقة والرقم؟ اكتب اسمه</label>
+      <input type="search" id="nameQ" autocomplete="off" placeholder="اكتب أول حرفين من الاسم…">
+      <ul class="list" id="nameRes"></ul>
     </div>
     <div class="card">
       <h2>آخر المسحات</h2>
@@ -181,8 +191,10 @@ td.num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
       <div class="row" style="margin-top:10px"><button class="btn" id="bulkAdd" type="button">إضافة الكل</button></div>
     </div>
     <div class="card">
-      <div class="row" style="justify-content:space-between"><h2 style="margin:0;flex:0 1 auto">الطلاب (<span id="stCount">0</span>)</h2><button class="btn alt" id="printCards" type="button" style="flex:0 0 auto">طباعة البطاقات</button></div>
-      <input type="search" id="stQ" placeholder="بحث" style="margin-top:10px">
+      <h2>الطلاب (<span id="stCount">0</span>)</h2>
+      <p class="hint" style="margin:0 0 6px">بطاقات الباركود: إذا كتبت اسم بالبحث بتطلع بطاقته هو بس، وإذا البحث فاضي بتطلع بطاقات الكل.</p>
+      <div class="acts" data-doc="cards"><button class="btn" type="button" data-act="sharePdf">مشاركة البطاقات PDF</button><button class="btn alt" type="button" data-act="savePdf">حفظ البطاقات PDF</button><button class="btn alt wide" type="button" data-act="print">طباعة البطاقات</button></div>
+      <input type="search" id="stQ" placeholder="بحث (والطباعة بتطبع نتائج البحث بس)" style="margin-top:10px">
       <ul class="list" id="stList"></ul>
     </div>
   </section>
@@ -193,13 +205,13 @@ td.num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
       <h2>تقرير يوم</h2>
       <input type="date" id="repDate" aria-label="تاريخ التقرير">
       <div class="stat" style="margin-top:10px"><div><b id="rP">0</b>حاضر</div><div><b id="rA">0</b>غائب</div><div><b id="rR">0%</b>النسبة</div></div>
-      <div class="row"><button class="btn" id="repPdf" type="button">حفظ PDF / طباعة</button><button class="btn alt" id="repCsv" type="button">تصدير Excel</button></div>
+      <div class="acts" data-doc="day"><button class="btn" type="button" data-act="sharePdf">مشاركة PDF</button><button class="btn" type="button" data-act="shareXls">مشاركة Excel</button><button class="btn alt" type="button" data-act="savePdf">حفظ PDF</button><button class="btn alt" type="button" data-act="saveXls">حفظ Excel</button><button class="btn alt wide" type="button" data-act="print">طباعة</button></div>
     </div>
     <div class="card">
       <h2>ملخص الحملة</h2>
       <p class="hint" id="sumHint"></p>
       <div class="scroll"><table id="sumT"></table></div>
-      <div class="row" style="margin-top:10px"><button class="btn" id="sumPdf" type="button">حفظ الملخص PDF</button><button class="btn alt" id="sumCsv" type="button">تصدير Excel</button></div>
+      <div style="margin-top:10px"><div class="acts" data-doc="sum"><button class="btn" type="button" data-act="sharePdf">مشاركة PDF</button><button class="btn" type="button" data-act="shareXls">مشاركة Excel</button><button class="btn alt" type="button" data-act="savePdf">حفظ PDF</button><button class="btn alt" type="button" data-act="saveXls">حفظ Excel</button><button class="btn alt wide" type="button" data-act="print">طباعة</button></div></div>
     </div>
   </section>
 
@@ -256,7 +268,7 @@ td.num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
     <div class="top"><h3 id="pfName"></h3><button class="x" type="button" data-close aria-label="إغلاق">×</button></div>
     <div class="hint" id="pfInfo"></div>
     <div class="stat" style="margin-top:10px"><div><b id="pfP">0</b>أيام حضور</div><div><b id="pfR">0%</b>نسبة الحضور</div><div><b id="pfH">0</b>أحاديث محفوظة</div></div>
-    <div class="row"><button class="btn" id="pfMem" type="button">تسميع اليوم</button><button class="btn alt" id="pfPdf" type="button">ملف الطالب PDF</button></div>
+    <button class="btn block" id="pfMem" type="button">تسميع اليوم</button><div style="margin-top:8px"><div class="acts" data-doc="pf"><button class="btn" type="button" data-act="sharePdf">مشاركة PDF</button><button class="btn" type="button" data-act="shareXls">مشاركة Excel</button><button class="btn alt" type="button" data-act="savePdf">حفظ PDF</button><button class="btn alt" type="button" data-act="saveXls">حفظ Excel</button><button class="btn alt wide" type="button" data-act="print">طباعة</button></div></div>
     <h2 style="margin-top:14px">سجل التسميع</h2>
     <ul class="list" id="pfMemList"></ul>
     <h2 style="margin-top:14px">أيام الغياب</h2>
@@ -264,12 +276,15 @@ td.num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
   </div>
 </div>
 
+<div id="ready"><span>الملف جاهز: <b id="readyName"></b></span><button class="btn" id="readyGo" type="button">مشاركة</button><button class="x" id="readyX" type="button" aria-label="إغلاق">×</button></div>
 <div id="toast"></div>
 <div id="print"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <script>
 {
 const $ = s => document.querySelector(s);
@@ -523,29 +538,122 @@ $('#stList').onclick = e => {
 };
 $('#stQ').oninput = renderStudents;
 
-/* ---------- الطباعة ---------- */
-function printHtml(html) { $('#print').innerHTML = html; setTimeout(() => window.print(), 300); }
-$('#printCards').onclick = () => {
-  if (!S.students.length) { toast('ما في طلاب', true); return; }
-  if (!window.qrcode || !window.JsBarcode) { toast('مكتبات الباركود ما تحمّلت، جرّب مع إنترنت', true); return; }
-  const cards = sorted().map(s => { const q = qrcode(0, 'M'); q.addData(s.id); q.make(); return `<div class="idc"><div class="t">فرسان الفجر</div><div class="nm">${esc(s.name)}</div><div class="gr">${esc(s.group || '')}</div><div class="qr">${q.createSvgTag(4, 0)}</div><div class="bc"><svg data-bc="${esc(s.id)}"></svg></div><div class="id">${esc(s.id)}</div></div>`; }).join('');
-  $('#print').innerHTML = `<div class="cards">${cards}</div>`;
-  document.querySelectorAll('#print svg[data-bc]').forEach(el => { try { JsBarcode(el, el.dataset.bc, { format: 'CODE128', displayValue: false, margin: 0, height: 40, width: 2 }); } catch (e) {} });
-  setTimeout(() => window.print(), 300);
-};
+/* ---------- التصدير: PDF و Excel ومشاركة وطباعة ---------- */
+function renderBarcodes(root) {
+  root.querySelectorAll('svg[data-bc]').forEach(el => { try { JsBarcode(el, el.dataset.bc, { format: 'CODE128', displayValue: false, margin: 0, height: 40, width: 2 }); } catch (e) {} });
+}
 function dayRows(d) { const day = S.att[d] || {}, mm = S.mem[d] || {}; return sorted().map(s => ({ s, t: day[s.id] || '', m: mm[s.id] || null })); }
-$('#repPdf').onclick = () => {
-  const d = $('#repDate').value || today(), rows = dayRows(d), p = rows.filter(r => r.t).length;
-  printHtml(`<div class="rep"><h1>حملة فرسان الفجر — تقرير الحضور والتسميع</h1><h2>${esc(prettyDate(d))} (${esc(d)}) · حاضر ${p} من ${rows.length} · غائب ${rows.length - p} · سمّع ${rows.filter(r => r.m).length}</h2><table><tr><th>#</th><th>الاسم</th><th>المجموعة</th><th>الحضور</th><th>الوقت</th><th>الحديث</th><th>المستوى</th><th>ملاحظات</th></tr>${rows.map((r, i) => `<tr class="${r.t ? '' : 'ab'}"><td>${i + 1}</td><td>${esc(r.s.name)}</td><td>${esc(r.s.group || '')}</td><td>${r.t ? 'حاضر' : 'غائب'}</td><td>${esc(r.t)}</td><td>${r.m ? r.m.h : ''}</td><td>${r.m ? esc(r.m.lvl) : ''}</td><td>${r.m ? esc(r.m.note || '') : ''}</td></tr>`).join('')}</table></div>`);
-};
-$('#repCsv').onclick = () => { const d = $('#repDate').value || today(); download('حضور-' + d + '.csv', toCsv([['الاسم', 'الرقم', 'المجموعة', 'الحالة', 'الوقت', 'رقم الحديث', 'الحديث', 'المستوى', 'ملاحظات', 'الأستاذ'], ...dayRows(d).map(r => [r.s.name, r.s.id, r.s.group || '', r.t ? 'حاضر' : 'غائب', r.t, r.m ? r.m.h : '', r.m ? HADITH[r.m.h - 1] : '', r.m ? r.m.lvl : '', r.m ? r.m.note || '' : '', r.m ? r.m.by || '' : ''])]), 'text/csv;charset=utf-8'); };
-$('#sumPdf').onclick = () => { const { days, rows } = summary(); printHtml(`<div class="rep"><h1>حملة فرسان الفجر — ملخص الحملة</h1><h2>عدد الأيام: ${days.length}${days.length ? ' · من ' + esc(days[0]) + ' إلى ' + esc(days[days.length - 1]) : ''}</h2><table><tr><th>#</th><th>الاسم</th><th>المجموعة</th><th>حضور</th><th>غياب</th><th>النسبة</th><th>أحاديث محفوظة</th></tr>${rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.s.name)}</td><td>${esc(r.s.group || '')}</td><td>${r.p}</td><td>${r.a}</td><td>${r.r}%</td><td>${r.h}/42</td></tr>`).join('')}</table></div>`); };
-$('#sumCsv').onclick = () => { const { days, rows } = summary(); download('ملخص-فرسان-الفجر.csv', toCsv([['الاسم', 'الرقم', 'المجموعة', 'حضور', 'غياب', 'النسبة', 'أحاديث محفوظة', ...days], ...rows.map(r => [r.s.name, r.s.id, r.s.group || '', r.p, r.a, r.r + '%', r.h, ...days.map(d => S.att[d][r.s.id] ? '✓' : '✗')])]), 'text/csv;charset=utf-8'); };
-$('#pfPdf').onclick = () => {
-  const s = byId(pfId); if (!s) return; const p = profileData(pfId);
-  $('#pfDlg').classList.remove('on');
-  printHtml(`<div class="rep"><h1>حملة فرسان الفجر — ملف الطالب</h1><h2>${esc(s.name)} · رقم ${esc(s.id)}${s.group ? ' · ' + esc(s.group) : ''}</h2><p>الحضور: ${p.pres.length} من ${p.days.length} يوم (${p.days.length ? Math.round(p.pres.length * 100 / p.days.length) : 0}%) · الأحاديث المحفوظة: ${p.done.size} من 42</p><table><tr><th>التاريخ</th><th>الحديث</th><th>المستوى</th><th>الأستاذ</th><th>ملاحظات</th></tr>${p.hist.map(m => `<tr class="${m.lvl === 'لم يحفظ' ? 'ab' : ''}"><td>${esc(m.date)}</td><td>${esc(hName(m.h))}</td><td>${esc(m.lvl)}</td><td>${esc(m.by || '')}</td><td>${esc(m.note || '')}</td></tr>`).join('')}</table><h2>أيام الغياب (${p.abs.length})</h2><p>${esc(p.abs.join('، ') || 'لا يوجد')}</p></div>`);
-};
+const repHead = (t, sub) => `<div class="rep"><h1>حملة فرسان الفجر — ${t}</h1><h2>${sub}</h2>`;
+function docFor(kind) {
+  if (kind === 'day') {
+    const d = $('#repDate').value || today(), rows = dayRows(d), p = rows.filter(r => r.t).length, m = rows.filter(r => r.m).length;
+    return {
+      name: 'حضور ' + d, landscape: true,
+      html: repHead('تقرير الحضور والتسميع', `${esc(prettyDate(d))} (${esc(d)}) · حاضر ${p} من ${rows.length} · غائب ${rows.length - p} · سمّع ${m}`) +
+        `<table><tr><th>#</th><th>الاسم</th><th>المجموعة</th><th>الحضور</th><th>الوقت</th><th>الحديث</th><th>المستوى</th><th>ملاحظات</th></tr>${rows.map((r, i) => `<tr class="${r.t ? '' : 'ab'}"><td>${i + 1}</td><td>${esc(r.s.name)}</td><td>${esc(r.s.group || '')}</td><td>${r.t ? 'حاضر' : 'غائب'}</td><td>${esc(r.t)}</td><td>${r.m ? esc(r.m.h + '. ' + (HADITH[r.m.h - 1] || '')) : ''}</td><td>${r.m ? esc(r.m.lvl) : ''}</td><td>${r.m ? esc(r.m.note || '') : ''}</td></tr>`).join('')}</table></div>`,
+      sheets: [{ name: 'تقرير ' + d, cols: [22, 8, 14, 8, 8, 8, 34, 10, 30, 14], aoa: [['الاسم', 'الرقم', 'المجموعة', 'الحضور', 'الوقت', 'رقم الحديث', 'الحديث', 'المستوى', 'ملاحظات', 'الأستاذ'], ...rows.map(r => [r.s.name, r.s.id, r.s.group || '', r.t ? 'حاضر' : 'غائب', r.t, r.m ? r.m.h : '', r.m ? HADITH[r.m.h - 1] || '' : '', r.m ? r.m.lvl : '', r.m ? r.m.note || '' : '', r.m ? r.m.by || '' : ''])] }]
+    };
+  }
+  if (kind === 'sum') {
+    const { days, rows } = summary();
+    return {
+      name: 'ملخص فرسان الفجر', landscape: false,
+      html: repHead('ملخص الحملة', `عدد الأيام: ${days.length}${days.length ? ' · من ' + esc(days[0]) + ' إلى ' + esc(days[days.length - 1]) : ''}`) +
+        `<table><tr><th>#</th><th>الاسم</th><th>المجموعة</th><th>حضور</th><th>غياب</th><th>النسبة</th><th>أحاديث محفوظة</th></tr>${rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.s.name)}</td><td>${esc(r.s.group || '')}</td><td>${r.p}</td><td>${r.a}</td><td>${r.r}%</td><td>${r.h}/42</td></tr>`).join('')}</table></div>`,
+      sheets: [
+        { name: 'الملخص', cols: [22, 8, 14, 7, 7, 8, 12], aoa: [['الاسم', 'الرقم', 'المجموعة', 'حضور', 'غياب', 'النسبة', 'أحاديث محفوظة'], ...rows.map(r => [r.s.name, r.s.id, r.s.group || '', r.p, r.a, r.r + '%', r.h])] },
+        { name: 'الحضور اليومي', cols: [22, 8, ...days.map(() => 11)], aoa: [['الاسم', 'الرقم', ...days], ...rows.map(r => [r.s.name, r.s.id, ...days.map(d => S.att[d][r.s.id] ? 'حاضر' : 'غائب')])] }
+      ]
+    };
+  }
+  if (kind === 'pf') {
+    const s = byId(pfId); if (!s) return null; const p = profileData(pfId);
+    const rate = p.days.length ? Math.round(p.pres.length * 100 / p.days.length) : 0;
+    return {
+      name: 'ملف ' + s.name, landscape: false,
+      html: repHead('ملف الطالب', `${esc(s.name)} · رقم ${esc(s.id)}${s.group ? ' · ' + esc(s.group) : ''}`) +
+        `<p>الحضور: ${p.pres.length} من ${p.days.length} يوم (${rate}%) · الأحاديث المحفوظة: ${p.done.size} من 42</p><table><tr><th>التاريخ</th><th>الحديث</th><th>المستوى</th><th>الأستاذ</th><th>ملاحظات</th></tr>${p.hist.map(m => `<tr class="${m.lvl === 'لم يحفظ' ? 'ab' : ''}"><td>${esc(m.date)}</td><td>${esc(hName(m.h))}</td><td>${esc(m.lvl)}</td><td>${esc(m.by || '')}</td><td>${esc(m.note || '')}</td></tr>`).join('')}</table><h2>أيام الغياب (${p.abs.length})</h2><p>${esc(p.abs.join('، ') || 'لا يوجد')}</p></div>`,
+      sheets: [
+        { name: 'التسميع', cols: [12, 40, 10, 14, 34], aoa: [['التاريخ', 'الحديث', 'المستوى', 'الأستاذ', 'ملاحظات'], ...p.hist.map(m => [m.date, hName(m.h), m.lvl, m.by || '', m.note || ''])] },
+        { name: 'الحضور', cols: [12, 10, 8], aoa: [['التاريخ', 'الحالة', 'الوقت'], ...p.days.map(d => [d, S.att[d][pfId] ? 'حاضر' : 'غائب', S.att[d][pfId] || ''])] }
+      ]
+    };
+  }
+  if (kind === 'cards') {
+    if (!window.qrcode || !window.JsBarcode) { toast('مكتبات الباركود ما تحمّلت، افتح التطبيق مع إنترنت', true); return null; }
+    const q = normDigits($('#stQ').value.trim());
+    const pick = sorted().filter(s => !q || s.name.includes(q) || s.id.includes(q) || (s.group || '').includes(q));
+    if (!pick.length) { toast('ما في طلاب', true); return null; }
+    const cards = pick.map(s => { const qr = qrcode(0, 'M'); qr.addData(s.id); qr.make(); return `<div class="idc"><div class="t">فرسان الفجر</div><div class="nm">${esc(s.name)}</div><div class="gr">${esc(s.group || '')}</div><div class="qr">${qr.createSvgTag(4, 0)}</div><div class="bc"><svg data-bc="${esc(s.id)}"></svg></div><div class="id">${esc(s.id)}</div></div>`; }).join('');
+    return { name: pick.length === 1 ? 'بطاقة ' + pick[0].name : 'بطاقات فرسان الفجر', landscape: false, html: `<div class="cards">${cards}</div>`, sheets: null };
+  }
+  return null;
+}
+async function makePdf(D) {
+  if (!window.html2pdf) throw new Error('مكتبة PDF ما تحمّلت، افتح التطبيق مرة مع إنترنت');
+  const box = document.createElement('div');
+  box.className = 'pdfbox'; box.dir = 'rtl'; box.style.width = (D.landscape ? 1080 : 760) + 'px'; box.innerHTML = D.html;
+  document.body.appendChild(box); renderBarcodes(box);
+  try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
+  try {
+    return await html2pdf().set({
+      margin: [8, 8, 8, 8], filename: D.name + '.pdf',
+      image: { type: 'jpeg', quality: 0.95 },
+      html2canvas: { scale: 2, backgroundColor: '#ffffff', windowWidth: box.offsetWidth },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: D.landscape ? 'landscape' : 'portrait' },
+      pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', '.idc'] }
+    }).from(box).outputPdf('blob');
+  } finally { box.remove(); }
+}
+function makeXlsx(sheets) {
+  if (!window.XLSX) throw new Error('مكتبة Excel ما تحمّلت، افتح التطبيق مرة مع إنترنت');
+  const wb = XLSX.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] };
+  const used = new Set();
+  for (const sh of sheets) {
+    const ws = XLSX.utils.aoa_to_sheet(sh.aoa); ws['!cols'] = (sh.cols || []).map(w => ({ wch: w }));
+    let nm = sh.name.replace(/[\\\/\?\*\[\]:]/g, '-').slice(0, 31); while (used.has(nm)) nm = nm.slice(0, 28) + used.size; used.add(nm);
+    XLSX.utils.book_append_sheet(wb, ws, nm);
+  }
+  return new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+function saveBlob(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+  toast('انحفظ بالتنزيلات: ' + name);
+}
+let readyFile = null;
+async function shareFile(file) {
+  try { await navigator.share({ files: [file], title: file.name }); $('#ready').classList.remove('on'); return true; }
+  catch (e) {
+    if (e && e.name === 'AbortError') { $('#ready').classList.remove('on'); return true; }
+    if (e && e.name === 'NotAllowedError') { readyFile = file; $('#readyName').textContent = file.name; $('#ready').classList.add('on'); return true; }
+    return false;
+  }
+}
+async function output(blob, name, share) {
+  const file = new File([blob], name, { type: blob.type });
+  if (share) {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { if (await shareFile(file)) return; }
+    toast('المشاركة مو مدعومة على هالجهاز، انحفظ الملف بدالها');
+  }
+  saveBlob(blob, name);
+}
+let busy = false;
+async function runAct(kind, act, btn) {
+  if (busy) return;
+  const D = docFor(kind); if (!D) return;
+  if (act === 'print') { if (kind === 'pf') $('#pfDlg').classList.remove('on'); $('#print').innerHTML = D.html; renderBarcodes($('#print')); setTimeout(() => { try { window.print(); } catch (e) { toast('الطباعة مو مدعومة هون، استعمل حفظ PDF', true); } }, 300); return; }
+  busy = true; const old = btn.textContent; btn.textContent = 'لحظة…'; btn.disabled = true;
+  try {
+    if (act === 'sharePdf' || act === 'savePdf') await output(await makePdf(D), D.name + '.pdf', act === 'sharePdf');
+    else if (act === 'shareXls' || act === 'saveXls') await output(makeXlsx(D.sheets), D.name + '.xlsx', act === 'shareXls');
+  } catch (e) { toast(String(e.message || e), true); }
+  btn.textContent = old; btn.disabled = false; busy = false;
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) return; const box = b.closest('[data-doc]'); if (box) runAct(box.dataset.doc, b.dataset.act, b); });
+$('#readyGo').onclick = () => { if (readyFile) shareFile(readyFile); };
+$('#readyX').onclick = () => $('#ready').classList.remove('on');
+if (!navigator.canShare) document.documentElement.classList.add('noshare');
 
 /* ---------- الأحداث ---------- */
 $('#nav').onclick = e => {
@@ -559,7 +667,16 @@ $('#nav').onclick = e => {
 $('#camBtn').onclick = toggleCam;
 $('#kb').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); handleCode(e.target.value); e.target.value = ''; } });
 $('#kbGo').onclick = () => { handleCode($('#kb').value); $('#kb').value = ''; $('#kb').focus(); };
-$('#manualKb').onclick = () => { const k = $('#kb'); k.setAttribute('inputmode', k.getAttribute('inputmode') === 'none' ? 'numeric' : 'none'); k.blur(); setTimeout(() => k.focus(), 50); };
+function renderNameRes() {
+  const q = normDigits($('#nameQ').value.trim()), d = today(), day = S.att[d] || {};
+  if (!q) { $('#nameRes').innerHTML = ''; return; }
+  const list = sorted().filter(s => s.name.includes(q) || s.id.includes(q)).slice(0, 8);
+  $('#nameRes').innerHTML = list.length ? list.map(s => `<li><span class="av ${day[s.id] ? 'p' : ''}">${esc(s.name.trim()[0] || '؟')}</span><span class="who"><b>${esc(s.name)}</b><small>${esc(s.id)}${s.group ? ' · ' + esc(s.group) : ''}</small></span>${day[s.id] ? `<span class="tag p">${esc(day[s.id])}</span>` : `<button class="btn" type="button" data-nm="${esc(s.id)}" style="flex:none;padding:8px 14px">حاضر</button>`}</li>`).join('') : '<li class="empty">ما في طالب بهالاسم</li>';
+}
+$('#nameQ').oninput = renderNameRes;
+$('#nameQ').addEventListener('keydown', e => { if (e.key !== 'Enter') return; e.preventDefault(); const b = $('#nameRes [data-nm]'); if (b && document.querySelectorAll('#nameRes [data-nm]').length === 1) b.click(); });
+$('#nameRes').onclick = e => { const b = e.target.closest('[data-nm]'); if (!b) return; handleCode(b.dataset.nm); $('#nameQ').value = ''; renderNameRes(); $('#nameQ').focus(); };
+$('#manualKb').onclick =() => { const k = $('#kb'); k.setAttribute('inputmode', k.getAttribute('inputmode') === 'none' ? 'numeric' : 'none'); k.blur(); setTimeout(() => k.focus(), 50); };
 $('#attDate').onchange = () => { renderAtt(); if (S.url) sync($('#attDate').value); };
 $('#attQ').oninput = renderAtt;
 $('#attF').onclick = e => { const b = e.target.closest('button'); if (!b) return; attF = b.dataset.f; document.querySelectorAll('#attF button').forEach(x => x.classList.toggle('on', x === b)); renderAtt(); };

@@ -369,6 +369,14 @@ const HADITH = ['إنما الأعمال بالنيات', 'حديث جبريل: 
 const hName = h => h ? 'الحديث ' + h + ': ' + (HADITH[h - 1] || '') : '';
 const lvClass = l => 'lv lv-' + String(l || '').split(' ')[0];
 const isClosedL = (d, m) => d < today() || !!((S.closed[d] || {})[Number(m)]);
+// الطالب ما كان مسجّل بهاليوم؟ (قبل يوم إضافته، أو انضاف بعد إنهاء الجلسة)
+function notYetL(s, d) {
+  const j = String(s.joined || ''), jd = j.slice(0, 10), jt = j.slice(11, 16);
+  if (!jd || d > jd) return false;
+  if (d < jd) return true;
+  const ct = (S.closed[d] || {})[mqOf(s)];
+  return !(ct && (!jt || ct > jt));
+}
 const workDate = () => (document.getElementById('wd') && document.getElementById('wd').value) || today();
 let S = { students: [], att: {}, mem: {}, mosques: [], myMosque: 0, code: '', admin: false, maxIds: {}, course: '', closed: {}, queue: [], url: '', device: '', teacher: '', lastSync: '', err: '' };
 function load() { try { const j = localStorage.getItem(LS); if (j) S = Object.assign(S, JSON.parse(j)); } catch (e) {} if (!S.mem) S.mem = {}; if (!S.mosques) S.mosques = []; if (!S.maxIds) S.maxIds = {}; if (!S.closed) S.closed = {}; S.myMosque = Number(S.myMosque) || 0; }
@@ -653,7 +661,7 @@ async function delMem() {
 let pfId = '';
 function profileData(id) {
   const s = byId(id) || { id }, md = mosqueDays(mqOf(s));
-  const days = md.filter(d => (S.att[d] || {})[id] || (isClosedL(d, mqOf(s)) && (!s.joined || d > s.joined)));
+  const days = md.filter(d => (S.att[d] || {})[id] || (isClosedL(d, mqOf(s)) && !notYetL(s, d)));
   const pres = days.filter(d => S.att[d][id]);
   return { days, pres, abs: days.filter(d => !S.att[d][id]), hist: memHist(id), done: memDone(id) };
 }
@@ -676,7 +684,7 @@ function mosqueDays(m) {
 }
 function statsOf(s, cache) {
   const m = mqOf(s); const md = cache[m] || (cache[m] = mosqueDays(m));
-  const days = md.filter(d => (S.att[d] || {})[s.id] || (isClosedL(d, m) && (!s.joined || d > s.joined)));
+  const days = md.filter(d => (S.att[d] || {})[s.id] || (isClosedL(d, m) && !notYetL(s, d)));
   const lv = { 'ممتاز': 0, 'جيد': 0, 'متوسط': 0, 'لم يحفظ': 0 }; let pres = 0;
   const rows = days.map(d => { const t = (S.att[d] || {})[s.id], x = (S.mem[d] || {})[s.id]; if (t) pres++; return { d, t: t || '', x: x || null }; });
   for (const d in S.mem) { const x = S.mem[d][s.id]; if (x) { if (lv[x.lvl] !== undefined) lv[x.lvl]++; if (!days.includes(d)) rows.push({ d, t: '', x }); } }
@@ -768,7 +776,7 @@ function renderAll() { renderMosques(); renderSession(); renderHead(); renderAtt
 function addStudent(name, group, m) {
   name = (name || '').trim(); group = (group || '').trim(); if (!name) return null;
   m = Number(m) || 1;
-  const wd = workDate(), joined = wd < today() ? wd : today();
+  const wd = workDate(), joined = wd < today() ? wd : today() + ' ' + nowT();
   const s = { id: nextId(m), name, group, mosque: m, joined }; S.students.push(s);
   S.queue.push({ op: 'student', isNew: true, id: s.id, name, group, mosque: m, joined }); return s;
 }
@@ -790,7 +798,7 @@ $('#stQ').oninput = renderStudents;
 function renderBarcodes(root) {
   root.querySelectorAll('svg[data-bc]').forEach(el => { try { JsBarcode(el, el.dataset.bc, { format: 'CODE128', displayValue: false, margin: 0, height: 40, width: 2 }); } catch (e) {} });
 }
-const dayStatus = (s, d, t) => t ? 'حاضر' : (s.joined && d <= s.joined) ? 'جديد' : isClosedL(d, mqOf(s)) ? 'غائب' : 'لسا ما حضر';
+const dayStatus = (s, d, t) => t ? 'حاضر' : notYetL(s, d) ? 'جديد' : isClosedL(d, mqOf(s)) ? 'غائب' : 'لسا ما حضر';
 function dayRows(d) { const day = S.att[d] || {}, mm = S.mem[d] || {}; return scoped(Number($('#rMq').value) || 0).map(s => ({ s, t: day[s.id] || '', m: mm[s.id] || null })); }
 const repHead = (t, sub) => `<div class="rep"><h1>حملة فرسان الفجر — ${t}</h1><h2>${sub}</h2>`;
 function docFor(kind) {
@@ -835,10 +843,101 @@ function docFor(kind) {
     const q = normDigits($('#stQ').value.trim());
     const pick = scoped().filter(s => matchQ(s, q));
     if (!pick.length) { toast('ما في طلاب', true); return null; }
-    const cards = pick.map(s => { const qr = qrcode(0, 'M'); qr.addData(s.id); qr.make(); return `<div class="idc"><div class="t">فرسان الفجر</div><div class="nm">${esc(s.name)}</div><div class="gr">${esc(s.group || '')}</div><div class="qr">${qr.createSvgTag(4, 0)}</div><div class="bc"><svg data-bc="${esc(s.id)}"></svg></div><div class="id">${esc(s.id)}</div></div>`; }).join('');
-    return { name: pick.length === 1 ? 'بطاقة ' + pick[0].name : 'بطاقات فرسان الفجر', landscape: false, html: `<div class="cards">${cards}</div>`, sheets: null };
+    // البطاقات بتنرسم كصفحات A4 جاهزة (cardPages)، فما في داعي لـ HTML هون
+    return { name: pick.length === 1 ? 'بطاقة ' + pick[0].name : 'بطاقات فرسان الفجر', landscape: false, html: '', sheets: null, list: pick };
   }
   return null;
+}
+/* ---------- بطاقات الباركود: رسم صفحات A4 بقياسات ثابتة (بدون قص) ---------- */
+const CARD = { dpi: 200, cols: 3, rows: 4, w: 62, h: 66, gap: 3 }; // بالمليمتر
+function cardPages(list) {
+  const mm = v => Math.round(v * CARD.dpi / 25.4);
+  const W = mm(210), H = mm(297), cw = mm(CARD.w), ch = mm(CARD.h), g = mm(CARD.gap), per = CARD.cols * CARD.rows;
+  const left = Math.round((W - (CARD.cols * cw + (CARD.cols - 1) * g)) / 2), top = Math.round((H - (CARD.rows * ch + (CARD.rows - 1) * g)) / 2);
+  const pages = [];
+  for (let p = 0; p < list.length; p += per) {
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+    list.slice(p, p + per).forEach((s, i) => {
+      const col = i % CARD.cols, row = Math.floor(i / CARD.cols);
+      const X = W - left - (col + 1) * cw - col * g, Y = top + row * (ch + g); // أول بطاقة على اليمين
+      drawCard(x, s, X, Y, cw, ch, mm);
+    });
+    pages.push(c);
+  }
+  return { pages, W, H };
+}
+function fitFont(x, text, maxW, size, weight) {
+  let s = size; do { x.font = weight + ' ' + s + 'px Tajawal, Tahoma, "DejaVu Sans", sans-serif'; s -= 2; } while (x.measureText(text).width > maxW && s > 10);
+}
+function drawCard(x, s, X, Y, cw, ch, mm) {
+  // خط التقطيع
+  x.save(); x.strokeStyle = '#9a8fa0'; x.lineWidth = mm(0.3); x.setLineDash([mm(1.5), mm(1.2)]);
+  const r = mm(3); x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + cw, Y, X + cw, Y + ch, r); x.arcTo(X + cw, Y + ch, X, Y + ch, r); x.arcTo(X, Y + ch, X, Y, r); x.arcTo(X, Y, X + cw, Y, r); x.closePath(); x.stroke(); x.restore();
+  const cx = X + cw / 2, maxW = cw - mm(6);
+  x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.direction = 'rtl';
+  // شريط العنوان
+  x.fillStyle = '#2a1838'; x.fillRect(X + mm(3), Y + mm(3), cw - mm(6), mm(7));
+  x.fillStyle = '#ffffff'; fitFont(x, 'حملة فرسان الفجر', maxW - mm(2), mm(4), 'bold'); x.fillText('حملة فرسان الفجر', cx, Y + mm(8.2));
+  // الاسم
+  x.fillStyle = '#22172b'; fitFont(x, s.name, maxW, mm(5.2), 'bold'); x.fillText(s.name, cx, Y + mm(16.5));
+  const sub = [mqName(mqOf(s)), s.group].filter(Boolean).join(' · ');
+  x.fillStyle = '#6d6175'; fitFont(x, sub, maxW, mm(3.2), 'normal'); x.fillText(sub, cx, Y + mm(21));
+  // QR
+  const qs = mm(26), qy = Y + mm(23.5);
+  try {
+    const q = qrcode(0, 'M'); q.addData(s.id); q.make();
+    const n = q.getModuleCount(), cell = qs / n; x.fillStyle = '#000';
+    for (let rr = 0; rr < n; rr++) for (let cc = 0; cc < n; cc++) if (q.isDark(rr, cc)) x.fillRect(Math.floor(cx - qs / 2 + cc * cell), Math.floor(qy + rr * cell), Math.ceil(cell), Math.ceil(cell));
+  } catch (e) {}
+  // باركود خطي
+  try {
+    const bc = document.createElement('canvas');
+    JsBarcode(bc, s.id, { format: 'CODE128', displayValue: false, margin: 0, height: 80, width: 3 });
+    const bw = mm(44), bh = mm(8); x.drawImage(bc, cx - bw / 2, qy + qs + mm(1.5), bw, bh);
+  } catch (e) {}
+  // الرقم
+  x.fillStyle = '#22172b'; x.direction = 'ltr'; x.font = 'bold ' + mm(4.6) + 'px Tajawal, Tahoma, sans-serif';
+  x.fillText(s.id, cx, Y + ch - mm(3)); x.direction = 'rtl';
+}
+// كاتب PDF صغير: كل صفحة صورة JPEG بحجم A4 كامل
+function imagesPdf(canvases) {
+  const enc = s => { const a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i) & 255; return a; };
+  const parts = [], offs = []; let len = 0;
+  const push = b => { parts.push(b); len += b.length; };
+  const obj = (id, chunks) => { offs[id] = len; push(enc(id + ' 0 obj\n')); chunks.forEach(push); push(enc('\nendobj\n')); };
+  const PW = 595.28, PH = 841.89, n = canvases.length;
+  push(enc('%PDF-1.4\n%âãÏÓ\n'));
+  obj(1, [enc('<< /Type /Catalog /Pages 2 0 R >>')]);
+  obj(2, [enc('<< /Type /Pages /Kids [' + canvases.map((c, i) => (3 + i * 3) + ' 0 R').join(' ') + '] /Count ' + n + ' >>')]);
+  canvases.forEach((c, i) => {
+    const pid = 3 + i * 3, cid = pid + 1, iid = pid + 2;
+    const bin = atob(c.toDataURL('image/jpeg', 0.92).split(',')[1]), img = new Uint8Array(bin.length);
+    for (let k = 0; k < bin.length; k++) img[k] = bin.charCodeAt(k);
+    const content = 'q ' + PW + ' 0 0 ' + PH + ' 0 0 cm /Im0 Do Q';
+    obj(pid, [enc('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PW + ' ' + PH + '] /Resources << /XObject << /Im0 ' + iid + ' 0 R >> >> /Contents ' + cid + ' 0 R >>')]);
+    obj(cid, [enc('<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream')]);
+    obj(iid, [enc('<< /Type /XObject /Subtype /Image /Width ' + c.width + ' /Height ' + c.height + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + img.length + ' >>\nstream\n'), img, enc('\nendstream')]);
+  });
+  const total = 3 + n * 3, xref = len;
+  let t = 'xref\n0 ' + total + '\n0000000000 65535 f \n';
+  for (let i = 1; i < total; i++) t += String(offs[i]).padStart(10, '0') + ' 00000 n \n';
+  push(enc(t + 'trailer\n<< /Size ' + total + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF'));
+  return new Blob(parts, { type: 'application/pdf' });
+}
+async function cardsPdf(list) {
+  try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
+  return imagesPdf(cardPages(list).pages);
+}
+function printCards(list) {
+  const { pages } = cardPages(list);
+  let st = document.getElementById('cardPageStyle');
+  if (!st) { st = document.createElement('style'); st.id = 'cardPageStyle'; document.head.appendChild(st); }
+  st.textContent = '@media print{@page{size:A4;margin:0}#print img{display:block;width:210mm;height:297mm;page-break-after:always}}';
+  $('#print').innerHTML = pages.map(c => `<img src="${c.toDataURL('image/png')}" alt="">`).join('');
+  const done = () => { st.textContent = ''; window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  setTimeout(() => { try { window.print(); } catch (e) { toast('الطباعة مو مدعومة هون، استعمل حفظ PDF', true); } }, 400);
 }
 async function makePdf(D) {
   if (!window.html2pdf) throw new Error('مكتبة PDF ما تحمّلت، افتح التطبيق مرة مع إنترنت');
@@ -914,11 +1013,13 @@ let busy = false;
 async function runAct(kind, act, btn) {
   if (busy) return;
   const D = docFor(kind); if (!D) return;
+  if (act === 'print' && kind === 'cards') { printCards(D.list); return; }
   if (act === 'print') { if (kind === 'pf') $('#pfDlg').classList.remove('on'); $('#print').innerHTML = D.html; renderBarcodes($('#print')); setTimeout(() => { try { window.print(); } catch (e) { toast('الطباعة مو مدعومة هون، استعمل حفظ PDF', true); } }, 300); return; }
   busy = true; const old = btn.textContent; btn.textContent = kind === 'students' && act.includes('Pdf') ? 'عم يتجهز… (ممكن ياخد دقيقة)' : 'عم يتجهز…'; btn.disabled = true;
   try {
     if (act.includes('Xls') && kind !== 'day') { await refreshAll(true); }
     if ((act === 'sharePdf' || act === 'savePdf') && kind !== 'cards') await output(await serverPdf(kind), D.name + '.pdf', act === 'sharePdf');
+    else if ((act === 'sharePdf' || act === 'savePdf') && kind === 'cards') await output(await cardsPdf(D.list), D.name + '.pdf', act === 'sharePdf');
     else if (act === 'sharePdf' || act === 'savePdf') await output(await makePdf(D), D.name + '.pdf', act === 'sharePdf');
     else if (act === 'shareXls' || act === 'saveXls') { const D2 = docFor(kind) || D; await output(makeXlsx(D2.sheets), D2.name + '.xlsx', act === 'shareXls'); }
   } catch (e) { toast(String(e.message || e), true); }

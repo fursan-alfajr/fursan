@@ -254,6 +254,8 @@ td.num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
       <h2>الربط مع Google Sheets</h2>
       <label class="l" for="url">رابط السكربت (Web App URL)</label>
       <input type="url" id="url" placeholder="https://script.google.com/macros/s/.../exec" dir="ltr">
+      <label class="l" for="code">رمز الدخول</label>
+      <input type="password" id="code" inputmode="numeric" autocomplete="off" placeholder="الرمز اللي أعطاك ياه مسؤول الحملة">
       <label class="l" for="dev">اسم هذا الجهاز / المشرف</label>
       <input type="text" id="dev" placeholder="مثال: جوال أبو محمد">
       <div class="row" style="margin-top:10px"><button class="btn" id="saveSet" type="button">حفظ واختبار</button><button class="btn alt" id="syncNow" type="button">مزامنة الآن</button></div>
@@ -263,9 +265,9 @@ td.num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
       <h2>المسجد</h2>
       <label class="l" for="myMq">مسجد هذا الجهاز</label>
       <select id="myMq"></select>
-      <p class="hint">الجهاز بيعرض طلاب مسجده بس، والطلاب الجدد بياخدوا أرقام هالمسجد (المسجد 1: 1001، 1002… المسجد 2: 2001، 2002…).</p>
-      <label class="l" for="newMq">إضافة مسجد جديد</label>
-      <div class="row"><input type="text" id="newMq" placeholder="مثال: جامع عمر بن الخطاب"><button class="btn alt" id="addMq" type="button" style="flex:0 0 auto">إضافة</button></div>
+      <p class="hint" id="mqHint">الجهاز بيعرض طلاب مسجده بس، والطلاب الجدد بياخدوا أرقام هالمسجد (المسجد 1: 1001، 1002… المسجد 2: 2001، 2002…).</p>
+      <div id="adminMq"><label class="l" for="newMq">إضافة مسجد جديد</label>
+      <div class="row"><input type="text" id="newMq" placeholder="مثال: جامع عمر بن الخطاب"><button class="btn alt" id="addMq" type="button" style="flex:0 0 auto">إضافة</button></div></div>
       <ul class="list" id="mqList"></ul>
     </div>
     <div class="card">
@@ -343,8 +345,8 @@ const HADITH = ['إنما الأعمال بالنيات', 'حديث جبريل: 
 const hName = h => h ? 'الحديث ' + h + ': ' + (HADITH[h - 1] || '') : '';
 const lvClass = l => 'lv lv-' + String(l || '').split(' ')[0];
 const workDate = () => (document.getElementById('wd') && document.getElementById('wd').value) || today();
-let S = { students: [], att: {}, mem: {}, mosques: [], myMosque: 0, queue: [], url: '', device: '', teacher: '', lastSync: '', err: '' };
-function load() { try { const j = localStorage.getItem(LS); if (j) S = Object.assign(S, JSON.parse(j)); } catch (e) {} if (!S.mem) S.mem = {}; if (!S.mosques) S.mosques = []; S.myMosque = Number(S.myMosque) || 0; }
+let S = { students: [], att: {}, mem: {}, mosques: [], myMosque: 0, code: '', admin: false, maxIds: {}, course: '', queue: [], url: '', device: '', teacher: '', lastSync: '', err: '' };
+function load() { try { const j = localStorage.getItem(LS); if (j) S = Object.assign(S, JSON.parse(j)); } catch (e) {} if (!S.mem) S.mem = {}; if (!S.mosques) S.mosques = []; if (!S.maxIds) S.maxIds = {}; S.myMosque = Number(S.myMosque) || 0; }
 function save() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { toast('تعذّر الحفظ على الجهاز', true); } }
 load();
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
@@ -375,7 +377,15 @@ const mqOf = s => Number(s.mosque) || Math.floor(Number(s.id) / 1000) || 1;
 const mqName = no => { const m = S.mosques.find(x => x.no === Number(no)); return m ? m.name : (no ? 'مسجد ' + no : 'كل المساجد'); };
 const inScope = (s, m) => { m = m === undefined ? S.myMosque : Number(m); return !m || mqOf(s) === m; };
 const scoped = m => sorted().filter(s => inScope(s, m));
-function nextId(m) { const base = (Number(m) || 1) * 1000; let mx = base; for (const s of S.students) { const n = parseInt(s.id, 10); if (n > mx && n < base + 1000) mx = n; } return String(mx + 1); }
+// الرقم ما بيرجع ينعطى: منحسب أكبر رقم انستعمل (طلاب حاليين ومحذوفين وسجلات قديمة)
+function nextId(m) {
+  const base = (Number(m) || 1) * 1000; let mx = Math.max(base, Number(S.maxIds[Number(m) || 1]) || 0);
+  const consider = id => { const n = parseInt(id, 10); if (n > mx && n < base + 1000) mx = n; };
+  S.students.forEach(s => consider(s.id)); (S.deletedIds || []).forEach(consider);
+  for (const d in S.att) Object.keys(S.att[d]).forEach(consider);
+  for (const d in S.mem) Object.keys(S.mem[d]).forEach(consider);
+  return String(mx + 1);
+}
 const matchQ = (s, q) => !q || s.name.includes(q) || s.id.includes(q) || (s.group || '').includes(q);
 
 /* ---------- تسجيل الحضور ---------- */
@@ -435,8 +445,10 @@ function updCam() { $('#camBtn').textContent = camOn ? 'إيقاف الكامي�
 let syncing = false, syncT = null;
 function scheduleSync(ms) { clearTimeout(syncT); syncT = setTimeout(sync, ms ?? 300); }
 async function api(payload) {
-  const r = await fetch(S.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload), redirect: 'follow' });
-  const j = await r.json(); if (!j.ok) throw new Error(j.error || 'خطأ من الجدول'); return j;
+  const r = await fetch(S.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ code: S.code || '' }, payload)), redirect: 'follow' });
+  const j = await r.json(); if (!j.ok) throw new Error(j.error || 'خطأ من الجدول');
+  if (j.admin !== undefined) { const a = !!j.admin, m = Number(j.mosque) || 0; if (a !== S.admin || (!a && m !== S.myMosque)) { S.admin = a; if (!a) S.myMosque = m; save(); setTimeout(renderAll, 0); } }
+  return j;
 }
 async function sync(date) {
   if (!S.url || syncing) { updSync(); return; }
@@ -445,8 +457,21 @@ async function sync(date) {
   const d = date || workDate();
   try {
     const batch = S.queue.slice(0, 300);
-    const j = await api({ action: 'sync', items: batch, date: d });
+    const j = await api({ action: 'sync', items: batch, date: d, course: S.course || '' });
     S.queue.splice(0, batch.length);
+    if (j.reset) {
+      S.att = {}; S.mem = {}; S.queue = []; S.deletedIds = []; S.course = j.course; S.students = j.students || []; S.maxIds = j.maxIds || {};
+      save(); renderAll(); toast('بلّشت دورة جديدة: انمسحت بيانات الدورة القديمة من هالجهاز'); syncing = false; updSync(); return;
+    }
+    if (j.course) S.course = j.course;
+    if (j.maxIds) S.maxIds = j.maxIds;
+    if (j.remap && Object.keys(j.remap).length) {
+      const R = j.remap, fix = id => R[id] || id;
+      S.students.forEach(s => { if (R[s.id]) s.id = R[s.id]; });
+      for (const o of [S.att, S.mem]) for (const dd in o) for (const old in R) if (o[dd][old] !== undefined) { o[dd][R[old]] = o[dd][old]; delete o[dd][old]; }
+      S.queue.forEach(q => { q.id = fix(q.id); });
+      toast('تعديل أرقام: ' + Object.keys(R).map(k => k + ' ← ' + R[k]).join('، ') + ' (اطبع بطاقاتهم من جديد)');
+    }
     if (Array.isArray(j.students) && !S.queue.some(q => q.op === 'student' || q.op === 'delstudent')) S.students = j.students;
     if (Array.isArray(j.mosques) && j.mosques.length && !S.queue.some(q => q.op === 'mosque')) S.mosques = j.mosques;
     if (j.present) {
@@ -622,9 +647,13 @@ function renderRep() {
   $('#rP').textContent = p; $('#rA').textContent = n - p; $('#rR').textContent = (n ? Math.round(p * 100 / n) : 0) + '%';
 }
 function renderMosques() {
-  fillMqSelect($('#myMq'), true, S.myMosque);
+  const lock = !S.admin;
+  fillMqSelect($('#myMq'), S.admin, S.myMosque);
+  ['myMq', 'stMq', 'rMq'].forEach(id => $('#' + id).disabled = lock && !!S.code);
+  $('#adminMq').style.display = S.admin ? '' : 'none';
+  $('#mqHint').textContent = S.admin ? 'انت داخل برمز المدير: بتشوف كل المساجد. اختار مسجد لهالجهاز أو خليه على كل المساجد.' : (S.code ? 'هالجهاز مقفول على ' + mqName(S.myMosque) + ' حسب رمز الدخول.' : 'اكتب رمز الدخول فوق لحتى يتحدد المسجد.');
   fillMqSelect($('#stMq'), false, S.myMosque || (S.mosques[0] || {}).no || 1);
-  const rv = $('#rMq').value; fillMqSelect($('#rMq'), true, rv === '' ? S.myMosque : rv);
+  const rv = $('#rMq').value; fillMqSelect($('#rMq'), S.admin, S.admin ? (rv === '' ? S.myMosque : rv) : S.myMosque);
   $('#mqList').innerHTML = S.mosques.map(m => `<li><span class="av">${m.no}</span><span class="who"><b>${esc(m.name)}</b><small>${S.students.filter(s => mqOf(s) === m.no).length} طالب · أرقام ${m.no}001 وطالع</small></span></li>`).join('') || '<li class="empty">ما في مساجد. ضيف مسجد أو اربط التطبيق بالجدول.</li>';
 }
 // سحب كل البيانات من الجدول (للتقارير الكاملة)
@@ -634,7 +663,7 @@ async function refreshAll(force) {
   try {
     if (S.queue.length) await sync();
     const j = await api({ action: 'all' }); lastAll = Date.now();
-    if (!S.queue.length) { S.att = j.att || {}; S.mem = j.mem || {}; if (Array.isArray(j.students)) S.students = j.students; if (Array.isArray(j.mosques) && j.mosques.length) S.mosques = j.mosques; save(); renderAll(); }
+    if (j.maxIds) S.maxIds = j.maxIds; if (!S.queue.length) { S.att = j.att || {}; S.mem = j.mem || {}; if (Array.isArray(j.students)) S.students = j.students; if (Array.isArray(j.mosques) && j.mosques.length) S.mosques = j.mosques; save(); renderAll(); }
   } catch (e) {}
 }
 function renderAll() { renderMosques(); renderHead(); renderAtt(); renderMem(); renderStudents(); renderRep(); updSync(); }
@@ -644,7 +673,7 @@ function addStudent(name, group, m) {
   name = (name || '').trim(); group = (group || '').trim(); if (!name) return null;
   m = Number(m) || 1;
   const s = { id: nextId(m), name, group, mosque: m }; S.students.push(s);
-  S.queue.push({ op: 'student', id: s.id, name, group, mosque: m }); return s;
+  S.queue.push({ op: 'student', isNew: true, id: s.id, name, group, mosque: m }); return s;
 }
 $('#stAdd').onclick = () => { const s = addStudent($('#stName').value, $('#stGroup').value, $('#stMq').value); if (!s) { toast('اكتب الاسم', true); return; } save(); $('#stName').value = ''; toast('انضاف ' + s.name + ' برقم ' + s.id); renderAll(); scheduleSync(); };
 $('#bulkAdd').onclick = () => {
@@ -655,7 +684,7 @@ $('#bulkAdd').onclick = () => {
 $('#stList').onclick = e => {
   const pf = e.target.closest('[data-pf]'); if (pf) { openProfile(pf.dataset.pf); return; }
   const del = e.target.closest('[data-del]'), ren = e.target.closest('[data-ren]');
-  if (del) { const s = byId(del.dataset.del); if (s && confirm('حذف ' + s.name + '؟ سجل حضوره القديم بيضل بالجدول.')) { S.students = S.students.filter(x => x !== s); S.queue.push({ op: 'delstudent', id: s.id }); save(); renderAll(); scheduleSync(); } }
+  if (del) { const s = byId(del.dataset.del); if (s && confirm('حذف ' + s.name + '؟\nرقمه (' + s.id + ') ما رح ينعطى لحدا تاني، وسجله بيضل محفوظ بالجدول (حالته: محذوف).')) { (S.deletedIds = S.deletedIds || []).push(s.id); S.students = S.students.filter(x => x !== s); S.queue.push({ op: 'delstudent', id: s.id }); save(); renderAll(); scheduleSync(); } }
   if (ren) { const s = byId(ren.dataset.ren); if (!s) return; const nm = prompt('الاسم', s.name); if (nm === null || !nm.trim()) return; const gr = prompt('المجموعة', s.group || ''); s.name = nm.trim(); s.group = (gr || '').trim(); S.queue.push({ op: 'student', id: s.id, name: s.name, group: s.group, mosque: mqOf(s) }); save(); renderAll(); scheduleSync(); }
 };
 $('#stQ').oninput = renderStudents;
@@ -842,10 +871,11 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') document.que
 $('#repDate').onchange = () => { renderRep(); if (S.url) sync($('#repDate').value); };
 $('#syncBtn').onclick = () => { if (S.url) sync(); else document.querySelector('#nav [data-v=set]').click(); };
 $('#saveSet').onclick = async () => {
-  S.url = $('#url').value.trim(); S.device = $('#dev').value.trim(); S.err = ''; save();
+  const newCode = $('#code').value.trim(); if (newCode !== S.code) { S.code = newCode; S.admin = false; } S.url = $('#url').value.trim(); S.device = $('#dev').value.trim(); S.err = ''; save();
   if (!S.url) { updSync(); toast('انحفظ. التطبيق شغّال بدون ربط'); return; }
   if (!/^https:\/\/script\.google\.com\//.test(S.url)) { toast('الرابط لازم يبلش بـ https://script.google.com', true); return; }
-  try { await api({ action: 'ping' }); toast('الربط شغّال ✓'); sync(); } catch (e) { S.err = String(e.message || e); updSync(); toast('فشل الاتصال: تأكد من الرابط وإعدادات النشر', true); }
+  if (!S.code) { toast('اكتب رمز الدخول', true); return; }
+  try { const j = await api({ action: 'ping' }); S.admin = !!j.admin; S.myMosque = j.admin ? S.myMosque : (Number(j.mosque) || 0); save(); renderAll(); toast('الربط شغّال ✓ — ' + (j.name || '')); lastAll = 0; sync(); refreshAll(true); } catch (e) { S.err = String(e.message || e); updSync(); toast(/رمز/.test(S.err) ? S.err : 'فشل الاتصال: تأكد من الرابط وإعدادات النشر', true); }
 };
 $('#syncNow').onclick = () => sync();
 $('#bkOut').onclick = () => download('نسخة-فرسان-الفجر-' + today() + '.json', JSON.stringify(S), 'application/json');
@@ -854,7 +884,7 @@ $('#bkIn').onchange = async e => {
   try { const j = JSON.parse(await f.text()); if (!Array.isArray(j.students) || typeof j.att !== 'object') throw 0; if (!confirm('استبدال بيانات هالجهاز بالنسخة؟')) return; S = Object.assign(S, j); save(); renderAll(); toast('تم الاسترجاع'); } catch (err) { toast('الملف مو صالح', true); }
   e.target.value = '';
 };
-$('#wipe').onclick = () => { if (S.queue.length && !confirm('في ' + S.queue.length + ' عملية لسا ما انبعتت للجدول. متأكد؟')) return; if (!confirm('بدك تمسح كل البيانات من هالجهاز؟ (الجدول ما بيتأثر)')) return; const url = S.url, device = S.device; S = { students: [], att: {}, mem: {}, mosques: [], myMosque: 0, queue: [], url, device, teacher: S.teacher || '', lastSync: '', err: '' }; save(); renderAll(); toast('انمسحت البيانات'); };
+$('#wipe').onclick = () => { if (S.queue.length && !confirm('في ' + S.queue.length + ' عملية لسا ما انبعتت للجدول. متأكد؟')) return; if (!confirm('بدك تمسح كل البيانات من هالجهاز؟ (الجدول ما بيتأثر)')) return; const url = S.url, device = S.device; S = { students: [], att: {}, mem: {}, mosques: [], myMosque: S.admin ? 0 : S.myMosque, code: S.code, admin: S.admin, queue: [], url, device, teacher: S.teacher || '', lastSync: '', err: '' }; save(); renderAll(); toast('انمسحت البيانات'); };
 
 /* ---------- البداية ---------- */
 $('#wd').value = today(); $('#attDate').value = today(); $('#repDate').value = today(); $('#memDate').value = today();
@@ -892,7 +922,7 @@ $('#rCam').onclick = async () => {
     cam2On = true; $('#rCam').textContent = 'إيقاف';
   } catch (e) { toast('ما قدرنا نفتح الكاميرا', true); }
 };
-$('#url').value = S.url || ''; $('#dev').value = S.device || '';
+$('#url').value = S.url || ''; $('#dev').value = S.device || ''; $('#code').value = S.code || '';
 renderAll(); renderRecent();
 setTimeout(() => $('#kb').focus(), 300);
 if (S.url) scheduleSync(500);

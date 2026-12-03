@@ -849,56 +849,121 @@ function docFor(kind) {
   return null;
 }
 /* ---------- بطاقات الباركود: رسم صفحات A4 بقياسات ثابتة (بدون قص) ---------- */
-const CARD = { dpi: 200, cols: 3, rows: 4, w: 62, h: 66, gap: 3 }; // بالمليمتر
+/* البطاقة: الجزء الظاهر بالحاملة 91×61 ملم، ومخفي 7.5 ملم من كل جهة، فالورقة 106×76 ملم */
+const CARD = { dpi: 250, vw: 91, vh: 61, hid: 4, gap: 0, margin: 5 }; // الظاهر 91×61، ومخفي 4 ملم من كل جهة، والبطاقات ملزوقة بخط تقطيع مشترك
+const CC = { green: '#1d5c3a', green2: '#2f7a4e', gold: '#c9a24c', cream: '#fbf6e9' };
+const CFONT = 'Tajawal, Tahoma, "DejaVu Sans", sans-serif';
+function fitFont(x, text, maxW, size, weight) {
+  let s = size; do { x.font = weight + ' ' + s + 'px ' + CFONT; s -= 1; } while (x.measureText(text).width > maxW && s > 8); return s;
+}
+function roundPath(x, X, Y, w, h, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
+function star8(x, cx, cy, R) {
+  x.beginPath();
+  for (let k = 0; k < 2; k++) { const a0 = k * Math.PI / 4; for (let i = 0; i < 4; i++) { const a = a0 + i * Math.PI / 2, px = cx + R * Math.cos(a), py = cy + R * Math.sin(a); i ? x.lineTo(px, py) : x.moveTo(px, py); } x.closePath(); }
+  x.stroke();
+}
+function cornerOrnament(x, cx, cy, R, mm) {
+  x.save(); x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.clip();
+  x.fillStyle = CC.green; x.fillRect(cx - R, cy - R, 2 * R, 2 * R);
+  x.strokeStyle = 'rgba(201,162,76,.85)'; x.lineWidth = mm(.35);
+  const s = mm(7); for (let gx = cx - R; gx <= cx + R + s; gx += s) for (let gy = cy - R; gy <= cy + R + s; gy += s) star8(x, gx, gy, s * 0.45);
+  x.restore();
+  x.strokeStyle = CC.gold; x.lineWidth = mm(.6); x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.stroke();
+}
+function cardLogo(x, cx, cy, mm) {
+  const sy = cy - mm(2);
+  x.save(); x.strokeStyle = '#f2b33a'; x.lineWidth = mm(.9); x.lineCap = 'round';
+  for (let i = 0; i < 9; i++) { const a = Math.PI + (i + 0.5) * Math.PI / 9; x.beginPath(); x.moveTo(cx + Math.cos(a) * mm(8), sy + Math.sin(a) * mm(8)); x.lineTo(cx + Math.cos(a) * mm(12), sy + Math.sin(a) * mm(12)); x.stroke(); }
+  x.restore();
+  const g = x.createRadialGradient(cx, sy, 0, cx, sy, mm(9)); g.addColorStop(0, '#ffd96a'); g.addColorStop(1, '#f0a52a');
+  x.fillStyle = g; x.beginPath(); x.arc(cx, sy, mm(6.5), Math.PI, 0); x.fill();
+  x.fillStyle = CC.green;
+  x.fillRect(cx - mm(7), sy - mm(2.2), mm(12), mm(2.2));
+  x.beginPath(); x.arc(cx - mm(1), sy - mm(2.2), mm(3.4), Math.PI, 0); x.fill();
+  x.beginPath(); x.moveTo(cx - mm(1), sy - mm(7.6)); x.lineTo(cx - mm(1.6), sy - mm(5.4)); x.lineTo(cx - mm(.4), sy - mm(5.4)); x.fill();
+  x.fillRect(cx + mm(5.6), sy - mm(11), mm(1.6), mm(11));
+  x.beginPath(); x.arc(cx + mm(6.4), sy - mm(11), mm(1.1), Math.PI, 0); x.fill();
+  x.beginPath(); x.arc(cx + mm(6.4), sy - mm(13.2), mm(.7), 0, Math.PI * 2); x.fill();
+  x.fillStyle = CC.cream; x.beginPath(); x.arc(cx + mm(6.7), sy - mm(13.4), mm(.55), 0, Math.PI * 2); x.fill();
+  x.textAlign = 'center'; x.direction = 'rtl';
+  x.fillStyle = CC.green; x.font = 'bold ' + mm(7.2) + 'px ' + CFONT; x.fillText('فرسان', cx, cy + mm(7));
+  x.fillStyle = CC.green2; x.fillText('الفجر', cx, cy + mm(14.5));
+}
+function cardQR(x, id, X, Y, size, mm) {
+  // أعلى حماية (H) لحتى ينقرأ والرقم بقلبه
+  const q = qrcode(0, 'H'); q.addData(id); q.make();
+  const n = q.getModuleCount(), c = size / n;
+  x.fillStyle = '#fff'; x.fillRect(X - c * 2, Y - c * 2, size + c * 4, size + c * 4);
+  x.fillStyle = '#000';
+  for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect(Math.floor(X + k * c), Math.floor(Y + r * c), Math.ceil(c), Math.ceil(c));
+  const bw = size * 0.42, bh = size * 0.19, bx = X + size / 2 - bw / 2, by = Y + size / 2 - bh / 2;
+  x.fillStyle = '#fff'; x.fillRect(bx - c * .5, by - c * .5, bw + c, bh + c);
+  x.strokeStyle = '#000'; x.lineWidth = mm(.35); roundPath(x, bx, by, bw, bh, mm(.8)); x.fillStyle = '#fff'; x.fill(); x.stroke();
+  x.fillStyle = '#000'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'ltr';
+  fitFont(x, id, bw * 0.85, bh * 0.8, 'bold'); x.fillText(id, X + size / 2, Y + size / 2 + bh * 0.05);
+  x.textBaseline = 'alphabetic'; x.direction = 'rtl';
+}
+/** يرسم بطاقة وحدة على canvas لحالها (بقياس الورقة كاملة) */
+function drawBadge(s, mm) {
+  const W = Math.round(mm(CARD.vw + 2 * CARD.hid)), H = Math.round(mm(CARD.vh + 2 * CARD.hid));
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  const hd = mm(CARD.hid), vx = hd, vy = hd, vw = mm(CARD.vw), vh = mm(CARD.vh), inset = mm(1.6);
+  x.fillStyle = CC.green; x.fillRect(0, 0, W, H); // الأطراف الخضرا بتنخبى تحت الإطار
+  x.fillStyle = CC.cream; roundPath(x, vx + inset, vy + inset, vw - 2 * inset, vh - 2 * inset, mm(2.5)); x.fill();
+  x.save(); roundPath(x, vx + inset, vy + inset, vw - 2 * inset, vh - 2 * inset, mm(2.5)); x.clip();
+  cornerOrnament(x, vx + inset, vy + inset, mm(10), mm);
+  cornerOrnament(x, vx + vw - inset, vy + vh - inset, mm(10), mm);
+  x.restore();
+  x.strokeStyle = CC.gold; x.lineWidth = mm(.5); roundPath(x, vx + inset + mm(1), vy + inset + mm(1), vw - 2 * inset - mm(2), vh - 2 * inset - mm(2), mm(2)); x.stroke();
+  cardLogo(x, vx + vw - mm(17), vy + mm(31), mm);
+  x.strokeStyle = CC.gold; x.lineWidth = mm(.5); x.beginPath(); x.moveTo(vx + vw - mm(32), vy + mm(18)); x.lineTo(vx + vw - mm(32), vy + mm(47)); x.stroke();
+  const cx0 = vx + mm(11), cx1 = vx + vw - mm(34), cx = (cx0 + cx1) / 2;
+  x.fillStyle = CC.green; x.textAlign = 'center'; x.direction = 'rtl';
+  // الاسم: إذا قصير بيجي فوق الـ QR، وإذا طويل بياخد عرض البطاقة كله (فوق الشعار كمان)
+  let sz = fitFont(x, s.name, cx1 - cx0 + mm(2), mm(7), 'bold'), nx = cx;
+  if (sz < mm(5.5)) { const n0 = vx + mm(12), n1 = vx + vw - mm(5); sz = fitFont(x, s.name, n1 - n0, mm(7), 'bold'); nx = (n0 + n1) / 2; }
+  x.fillText(s.name, nx, vy + mm(11.8));
+  try { const qs = mm(34); cardQR(x, s.id, cx - qs / 2, vy + mm(15), qs, mm); } catch (e) {}
+  const mq = mqName(mqOf(s));
+  x.fillStyle = CC.green; x.textAlign = 'center'; x.direction = 'rtl';
+  fitFont(x, mq, vw - mm(30), mm(4.3), 'bold'); x.fillText(mq, vx + vw / 2 - mm(4), vy + vh - mm(4.4));
+  return c;
+}
+/** صفحات A4: بيختار لحاله الترتيب اللي بيساع أكتر بطاقات (عادي أو مدوّر) */
 function cardPages(list) {
-  const mm = v => Math.round(v * CARD.dpi / 25.4);
-  const W = mm(210), H = mm(297), cw = mm(CARD.w), ch = mm(CARD.h), g = mm(CARD.gap), per = CARD.cols * CARD.rows;
-  const left = Math.round((W - (CARD.cols * cw + (CARD.cols - 1) * g)) / 2), top = Math.round((H - (CARD.rows * ch + (CARD.rows - 1) * g)) / 2);
+  const mm = v => v * CARD.dpi / 25.4;
+  const W = Math.round(mm(210)), H = Math.round(mm(297));
+  const cwMM = CARD.vw + 2 * CARD.hid, chMM = CARD.vh + 2 * CARD.hid, avW = 210 - 2 * CARD.margin, avH = 297 - 2 * CARD.margin;
+  const fit = (w, h) => ({ cols: Math.floor((avW + CARD.gap) / (w + CARD.gap)), rows: Math.floor((avH + CARD.gap) / (h + CARD.gap)) });
+  const a = fit(cwMM, chMM), b = fit(chMM, cwMM);
+  const rot = b.cols * b.rows > a.cols * a.rows, L = rot ? b : a;
+  const pw = mm(rot ? chMM : cwMM), ph = mm(rot ? cwMM : chMM), g = mm(CARD.gap), per = L.cols * L.rows;
+  const left = (W - (L.cols * pw + (L.cols - 1) * g)) / 2, top = (H - (L.rows * ph + (L.rows - 1) * g)) / 2;
   const pages = [];
   for (let p = 0; p < list.length; p += per) {
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
-    list.slice(p, p + per).forEach((s, i) => {
-      const col = i % CARD.cols, row = Math.floor(i / CARD.cols);
-      const X = W - left - (col + 1) * cw - col * g, Y = top + row * (ch + g); // أول بطاقة على اليمين
-      drawCard(x, s, X, Y, cw, ch, mm);
+    const items = list.slice(p, p + per);
+    items.forEach((s, i) => {
+      const col = i % L.cols, row = Math.floor(i / L.cols);
+      const X = W - left - (col + 1) * pw - col * g, Y = top + row * (ph + g);
+      const card = drawBadge(s, mm);
+      if (rot) { x.save(); x.translate(X + pw, Y); x.rotate(Math.PI / 2); x.drawImage(card, 0, 0); x.restore(); }
+      else x.drawImage(card, X, Y);
     });
+    // خطوط التقطيع (مشتركة بين البطاقات الملزوقة)
+    x.save(); x.strokeStyle = '#ffffff'; x.lineWidth = mm(.25); x.setLineDash([mm(2), mm(1.5)]);
+    items.forEach((s, i) => { const col = i % L.cols, row = Math.floor(i / L.cols); x.strokeRect(W - left - (col + 1) * pw - col * g, top + row * (ph + g), pw, ph); });
+    x.restore();
+    // علامات القص على أطراف الورقة
+    x.save(); x.strokeStyle = '#555'; x.lineWidth = mm(.2);
+    const xs = [], ys = []; for (let c2 = 0; c2 <= L.cols; c2++) xs.push(left + c2 * (pw + g) - (c2 ? g : 0)); for (let r2 = 0; r2 <= L.rows; r2++) ys.push(top + r2 * (ph + g) - (r2 ? g : 0));
+    xs.forEach(X => { x.beginPath(); x.moveTo(X, top - mm(4)); x.lineTo(X, top - mm(1)); x.moveTo(X, top + L.rows * ph + (L.rows - 1) * g + mm(1)); x.lineTo(X, top + L.rows * ph + (L.rows - 1) * g + mm(4)); x.stroke(); });
+    ys.forEach(Y => { x.beginPath(); x.moveTo(left - mm(4), Y); x.lineTo(left - mm(1), Y); x.moveTo(left + L.cols * pw + (L.cols - 1) * g + mm(1), Y); x.lineTo(left + L.cols * pw + (L.cols - 1) * g + mm(4), Y); x.stroke(); });
+    x.restore();
     pages.push(c);
   }
   return { pages, W, H };
-}
-function fitFont(x, text, maxW, size, weight) {
-  let s = size; do { x.font = weight + ' ' + s + 'px Tajawal, Tahoma, "DejaVu Sans", sans-serif'; s -= 2; } while (x.measureText(text).width > maxW && s > 10);
-}
-function drawCard(x, s, X, Y, cw, ch, mm) {
-  // خط التقطيع
-  x.save(); x.strokeStyle = '#9a8fa0'; x.lineWidth = mm(0.3); x.setLineDash([mm(1.5), mm(1.2)]);
-  const r = mm(3); x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + cw, Y, X + cw, Y + ch, r); x.arcTo(X + cw, Y + ch, X, Y + ch, r); x.arcTo(X, Y + ch, X, Y, r); x.arcTo(X, Y, X + cw, Y, r); x.closePath(); x.stroke(); x.restore();
-  const cx = X + cw / 2, maxW = cw - mm(6);
-  x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.direction = 'rtl';
-  // شريط العنوان
-  x.fillStyle = '#2a1838'; x.fillRect(X + mm(3), Y + mm(3), cw - mm(6), mm(7));
-  x.fillStyle = '#ffffff'; fitFont(x, 'حملة فرسان الفجر', maxW - mm(2), mm(4), 'bold'); x.fillText('حملة فرسان الفجر', cx, Y + mm(8.2));
-  // الاسم
-  x.fillStyle = '#22172b'; fitFont(x, s.name, maxW, mm(5.2), 'bold'); x.fillText(s.name, cx, Y + mm(16.5));
-  const sub = [mqName(mqOf(s)), s.group].filter(Boolean).join(' · ');
-  x.fillStyle = '#6d6175'; fitFont(x, sub, maxW, mm(3.2), 'normal'); x.fillText(sub, cx, Y + mm(21));
-  // QR
-  const qs = mm(26), qy = Y + mm(23.5);
-  try {
-    const q = qrcode(0, 'M'); q.addData(s.id); q.make();
-    const n = q.getModuleCount(), cell = qs / n; x.fillStyle = '#000';
-    for (let rr = 0; rr < n; rr++) for (let cc = 0; cc < n; cc++) if (q.isDark(rr, cc)) x.fillRect(Math.floor(cx - qs / 2 + cc * cell), Math.floor(qy + rr * cell), Math.ceil(cell), Math.ceil(cell));
-  } catch (e) {}
-  // باركود خطي
-  try {
-    const bc = document.createElement('canvas');
-    JsBarcode(bc, s.id, { format: 'CODE128', displayValue: false, margin: 0, height: 80, width: 3 });
-    const bw = mm(44), bh = mm(8); x.drawImage(bc, cx - bw / 2, qy + qs + mm(1.5), bw, bh);
-  } catch (e) {}
-  // الرقم
-  x.fillStyle = '#22172b'; x.direction = 'ltr'; x.font = 'bold ' + mm(4.6) + 'px Tajawal, Tahoma, sans-serif';
-  x.fillText(s.id, cx, Y + ch - mm(3)); x.direction = 'rtl';
 }
 // كاتب PDF صغير: كل صفحة صورة JPEG بحجم A4 كامل
 function imagesPdf(canvases) {

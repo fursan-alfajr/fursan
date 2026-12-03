@@ -118,6 +118,9 @@ td.num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
 .nums{flex:none;display:flex;gap:4px;font-size:12px}
 .nums span{padding:3px 7px;border-radius:99px;background:#efe7ee;white-space:nowrap}
 .nums .p{background:#d9f3e6;color:#11704a}.nums .a{background:#fbe5e5;color:#a12f2f}
+.sess.done{border-color:#bfe8d3;background:#f3fbf7}
+.dlg.cf{align-items:center;z-index:12}.dlg.cf .box{border-radius:20px;margin:16px;max-width:460px}
+#cfYes:disabled{opacity:.55}
 #print{display:none}
 @media print{
   body{background:#fff}
@@ -168,6 +171,15 @@ td.num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
       <label class="l" for="nameQ">نسي البطاقة والرقم؟ اكتب اسمه</label>
       <input type="search" id="nameQ" autocomplete="off" placeholder="اكتب أول حرفين من الاسم…">
       <ul class="list" id="nameRes"></ul>
+    </div>
+    <div class="card sess" id="sessBox">
+      <h2>جلسة اليوم</h2>
+      <p class="hint" id="sessInfo"></p>
+      <div class="acts">
+        <button class="btn wide" id="closeSes" type="button">إنهاء الجلسة (اللي ما انمسح بيصير غائب)</button>
+        <button class="btn wide" id="sesPdf" type="button">مشاركة تقرير الجلسة PDF</button>
+        <button class="btn alt wide" id="reopenSes" type="button">إعادة فتح الجلسة</button>
+      </div>
     </div>
     <div class="card">
       <h2>آخر المسحات</h2>
@@ -271,6 +283,11 @@ td.num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
       <ul class="list" id="mqList"></ul>
     </div>
     <div class="card">
+      <h2>تجربة الصوت</h2>
+      <p class="hint">علّي صوت الجوال (صوت الوسائط) لآخره، وجرّب الأصوات من هون.</p>
+      <div class="row"><button class="btn" type="button" data-beep="ok">تم التسجيل</button><button class="btn alt" type="button" data-beep="dup">مسجّل قبل</button><button class="btn warn" type="button" data-beep="bad">رمز غلط</button></div>
+    </div>
+    <div class="card">
       <h2>نسخة احتياطية</h2>
       <p class="hint">ملف فيه كل الطلاب والحضور على هالجهاز.</p>
       <div class="row"><button class="btn alt" id="bkOut" type="button">تنزيل نسخة</button><label class="btn alt" style="text-align:center">استرجاع نسخة<input type="file" id="bkIn" accept=".json,application/json" hidden></label></div>
@@ -321,6 +338,13 @@ td.num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
 </div>
 
 <div id="ready"><span>الملف جاهز: <b id="readyName"></b></span><button class="btn" id="readyGo" type="button">مشاركة</button><button class="x" id="readyX" type="button" aria-label="إغلاق">×</button></div>
+<div class="dlg cf" id="cfDlg" role="alertdialog" aria-modal="true" aria-labelledby="cfT">
+  <div class="box">
+    <h3 id="cfT"></h3>
+    <p id="cfM" style="white-space:pre-line;margin:10px 0 16px"></p>
+    <div class="row"><button class="btn alt" id="cfNo" type="button">رجوع</button><button class="btn warn" id="cfYes" type="button">موافق</button></div>
+  </div>
+</div>
 <div id="toast"></div>
 <div id="print"></div>
 
@@ -344,9 +368,10 @@ const prettyDate = ds => { try { const [y, m, d] = ds.split('-').map(Number); re
 const HADITH = ['إنما الأعمال بالنيات', 'حديث جبريل: الإسلام والإيمان والإحسان', 'بني الإسلام على خمس', 'إن أحدكم يجمع خلقه في بطن أمه', 'من أحدث في أمرنا هذا ما ليس منه', 'إن الحلال بيّن وإن الحرام بيّن', 'الدين النصيحة', 'أُمرت أن أقاتل الناس', 'ما نهيتكم عنه فاجتنبوه', 'إن الله طيب لا يقبل إلا طيبًا', 'دع ما يريبك إلى ما لا يريبك', 'من حسن إسلام المرء تركه ما لا يعنيه', 'لا يؤمن أحدكم حتى يحب لأخيه', 'لا يحل دم امرئ مسلم إلا بإحدى ثلاث', 'من كان يؤمن بالله واليوم الآخر فليقل خيرًا', 'لا تغضب', 'إن الله كتب الإحسان على كل شيء', 'اتق الله حيثما كنت', 'احفظ الله يحفظك', 'إذا لم تستح فاصنع ما شئت', 'قل آمنت بالله ثم استقم', 'أرأيت إذا صليت المكتوبات', 'الطهور شطر الإيمان', 'يا عبادي إني حرمت الظلم على نفسي', 'ذهب أهل الدثور بالأجور', 'كل سُلامى من الناس عليه صدقة', 'البر حسن الخلق', 'فعليكم بسنتي وسنة الخلفاء الراشدين', 'أخبرني بعمل يدخلني الجنة', 'إن الله فرض فرائض فلا تضيعوها', 'ازهد في الدنيا يحبك الله', 'لا ضرر ولا ضرار', 'لو يعطى الناس بدعواهم', 'من رأى منكم منكرًا فليغيره', 'لا تحاسدوا ولا تناجشوا', 'من نفّس عن مؤمن كربة', 'إن الله كتب الحسنات والسيئات', 'من عادى لي وليًا فقد آذنته بالحرب', 'إن الله تجاوز لي عن أمتي الخطأ والنسيان', 'كن في الدنيا كأنك غريب', 'لا يؤمن أحدكم حتى يكون هواه تبعًا لما جئت به', 'يا ابن آدم إنك ما دعوتني ورجوتني'];
 const hName = h => h ? 'الحديث ' + h + ': ' + (HADITH[h - 1] || '') : '';
 const lvClass = l => 'lv lv-' + String(l || '').split(' ')[0];
+const isClosedL = (d, m) => d < today() || !!((S.closed[d] || {})[Number(m)]);
 const workDate = () => (document.getElementById('wd') && document.getElementById('wd').value) || today();
-let S = { students: [], att: {}, mem: {}, mosques: [], myMosque: 0, code: '', admin: false, maxIds: {}, course: '', queue: [], url: '', device: '', teacher: '', lastSync: '', err: '' };
-function load() { try { const j = localStorage.getItem(LS); if (j) S = Object.assign(S, JSON.parse(j)); } catch (e) {} if (!S.mem) S.mem = {}; if (!S.mosques) S.mosques = []; if (!S.maxIds) S.maxIds = {}; S.myMosque = Number(S.myMosque) || 0; }
+let S = { students: [], att: {}, mem: {}, mosques: [], myMosque: 0, code: '', admin: false, maxIds: {}, course: '', closed: {}, queue: [], url: '', device: '', teacher: '', lastSync: '', err: '' };
+function load() { try { const j = localStorage.getItem(LS); if (j) S = Object.assign(S, JSON.parse(j)); } catch (e) {} if (!S.mem) S.mem = {}; if (!S.mosques) S.mosques = []; if (!S.maxIds) S.maxIds = {}; if (!S.closed) S.closed = {}; S.myMosque = Number(S.myMosque) || 0; }
 function save() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { toast('تعذّر الحفظ على الجهاز', true); } }
 load();
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
@@ -354,15 +379,51 @@ try { navigator.storage && navigator.storage.persist && navigator.storage.persis
 /* ---------- أدوات ---------- */
 let toastT;
 function toast(msg, bad) { const t = $('#toast'); t.textContent = msg; t.className = 'on' + (bad ? ' bad' : ''); clearTimeout(toastT); toastT = setTimeout(() => t.className = '', 2600); }
-let AC;
+// نافذة تأكيد: زر الموافقة بيضل مقفول كم ثانية لحتى ما ينكبس بالغلط
+function askConfirm(title, msg, okText, secs) {
+  secs = secs === undefined ? 3 : secs;
+  return new Promise(res => {
+    const dlg = $('#cfDlg'), yes = $('#cfYes'), no = $('#cfNo'); let left = secs, t = null;
+    $('#cfT').textContent = title; $('#cfM').textContent = msg || '';
+    const label = () => { yes.textContent = left > 0 ? (okText || 'موافق') + ' (' + left + ')' : (okText || 'موافق'); yes.disabled = left > 0; };
+    label(); dlg.classList.add('on');
+    t = setInterval(() => { left--; label(); if (left <= 0) clearInterval(t); }, 1000);
+    const done = v => { clearInterval(t); dlg.classList.remove('on'); yes.onclick = no.onclick = null; res(v); };
+    yes.onclick = () => { if (!yes.disabled) done(true); }; no.onclick = () => done(false);
+  });
+}
+// صوت عالي وواضح: نغمتين صاعدات = تم، نغمتين متقطعات = مسجّل قبل، نغمة طويلة غليظة = خطأ
+let AC, OUT;
+function audio() {
+  if (!AC) {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    const comp = AC.createDynamicsCompressor(); comp.threshold.value = -6; comp.ratio.value = 4;
+    OUT = AC.createGain(); OUT.gain.value = 1; OUT.connect(comp); comp.connect(AC.destination);
+  }
+  if (AC.state === 'suspended') AC.resume();
+  return AC;
+}
+// المتصفح ما بيسمح بالصوت إلا بعد أول لمسة، فمنجهّزه مع أول كبسة
+['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { try { audio(); } catch (e) {} }, { passive: true }));
 function beep(k) {
   try {
-    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
-    const seq = k === 'ok' ? [[880, .08], [1320, .12]] : k === 'dup' ? [[520, .1], [520, .1]] : [[190, .4]];
-    let t = AC.currentTime;
-    for (const [f, d] of seq) { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.3, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d); t += d + .05; }
+    const ac = audio();
+    const seq = k === 'ok' ? [[1046, .13, 'square'], [1568, .22, 'square']]
+      : k === 'dup' ? [[660, .14, 'square'], [0, .07], [660, .14, 'square'], [0, .07], [660, .14, 'square']]
+      : [[180, .55, 'sawtooth']];
+    let t = ac.currentTime + .01;
+    for (const [f, d, type] of seq) {
+      if (f) {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = type; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t + .01);
+        g.gain.setValueAtTime(0.9, t + d - .03); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+        o.connect(g); g.connect(OUT); o.start(t); o.stop(t + d + .02);
+      }
+      t += d;
+    }
   } catch (e) {}
-  try { navigator.vibrate && navigator.vibrate(k === 'ok' ? 70 : k === 'dup' ? [60, 60, 60] : 350); } catch (e) {}
+  try { navigator.vibrate && navigator.vibrate(k === 'ok' ? 120 : k === 'dup' ? [80, 60, 80, 60, 80] : 500); } catch (e) {}
 }
 function download(name, text, type) {
   const blob = new Blob([text], { type }); const a = document.createElement('a');
@@ -407,13 +468,15 @@ function handleCode(raw) {
   day[code] = nowT();
   const past = d !== today();
   S.queue.push({ op: 'add', date: d, id: code, name: st.name, group: st.group || '', time: day[code], device: (S.device || '') + (past ? ' (تاريخ ' + d + ')' : '') });
-  save(); feedback('ok', st.name, 'تم تسجيل الحضور ' + (past ? 'بتاريخ ' + prettyDate(d) : day[code]) + (inScope(st) ? '' : ' — من ' + mqName(mqOf(st)))); beep('ok'); renderHead(); renderAtt(); scheduleSync();
+  save(); renderSession(); feedback('ok', st.name, 'تم تسجيل الحضور ' + (past ? 'بتاريخ ' + prettyDate(d) : day[code]) + (inScope(st) ? '' : ' — من ' + mqName(mqOf(st))) + (d === today() && (S.closed[d] || {})[mqOf(st)] ? ' (بعد إنهاء الجلسة)' : '')); beep('ok'); renderHead(); renderAtt(); scheduleSync();
   showUndo(code, d);
 }
 let undoT = null, undoInfo = null;
 function showUndo(id, d) { undoInfo = { id, d }; $('#undo').hidden = false; clearTimeout(undoT); undoT = setTimeout(() => { $('#undo').hidden = true; undoInfo = null; }, 15000); }
-function doUndo() {
+async function doUndo() {
   if (!undoInfo) return; const { id, d } = undoInfo; const st = byId(id);
+  clearTimeout(undoT);
+  if (!(await askConfirm('تراجع عن التسجيل؟', 'رح ينلغى حضور ' + (st ? st.name : id) + '.', 'نعم، الغِ', 2))) { showUndo(id, d); return; }
   setPresent(id, d, false); $('#undo').hidden = true; undoInfo = null; clearTimeout(undoT);
   feedback('dup', st ? st.name : id, 'انلغى التسجيل'); beep('dup');
 }
@@ -460,11 +523,12 @@ async function sync(date) {
     const j = await api({ action: 'sync', items: batch, date: d, course: S.course || '' });
     S.queue.splice(0, batch.length);
     if (j.reset) {
-      S.att = {}; S.mem = {}; S.queue = []; S.deletedIds = []; S.course = j.course; S.students = j.students || []; S.maxIds = j.maxIds || {};
+      S.att = {}; S.mem = {}; S.closed = {}; S.queue = []; S.deletedIds = []; S.course = j.course; S.students = j.students || []; S.maxIds = j.maxIds || {};
       save(); renderAll(); toast('بلّشت دورة جديدة: انمسحت بيانات الدورة القديمة من هالجهاز'); syncing = false; updSync(); return;
     }
     if (j.course) S.course = j.course;
     if (j.maxIds) S.maxIds = j.maxIds;
+    if (j.closed && !S.queue.some(q => q.op === 'close' || q.op === 'reopen')) S.closed = j.closed;
     if (j.remap && Object.keys(j.remap).length) {
       const R = j.remap, fix = id => R[id] || id;
       S.students.forEach(s => { if (R[s.id]) s.id = R[s.id]; });
@@ -533,7 +597,7 @@ function renderAtt() {
   const d = $('#attDate').value || today(), day = S.att[d] || {}, q = normDigits($('#attQ').value.trim());
   const list = scoped().filter(s => (attF === 'all' || (attF === 'p') === !!day[s.id]) && (!q || s.name.includes(q) || s.id.includes(q)));
   $('#attList').innerHTML = !S.students.length ? '<li class="empty">ضيف الطلاب من تبويب "الطلاب" أولًا</li>' : !list.length ? '<li class="empty">ما في نتائج</li>' :
-    list.map(s => { const p = day[s.id]; return `<li><span class="av ${p ? 'p' : ''}">${esc(s.name.trim()[0] || '؟')}</span><span class="who"><b>${esc(s.name)}</b><small>${esc(s.id)}${s.group ? ' · ' + esc(s.group) : ''}</small></span><span class="tag ${p ? 'p' : 'a'}">${p ? esc(p) : 'غائب'}</span><button class="mini" type="button" data-tog="${esc(s.id)}">${p ? 'إلغاء' : 'حاضر'}</button></li>`; }).join('');
+    list.map(s => { const p = day[s.id]; return `<li><span class="av ${p ? 'p' : ''}">${esc(s.name.trim()[0] || '؟')}</span><span class="who"><b>${esc(s.name)}</b><small>${esc(s.id)}${s.group ? ' · ' + esc(s.group) : ''}</small></span>${(() => { const stt = dayStatus(s, d, p); return `<span class="tag ${p ? 'p' : stt === 'غائب' ? 'a' : ''}">${p ? esc(p) : stt}</span>`; })()}<button class="mini" type="button" data-tog="${esc(s.id)}">${p ? 'إلغاء' : 'حاضر'}</button></li>`; }).join('');
 }
 function renderStudents() {
   const q = normDigits($('#stQ').value.trim());
@@ -580,15 +644,16 @@ function saveMem() {
   S.queue.push(Object.assign({ op: 'mem', date: mdDate, id: mdId, name: s.name, group: s.group || '' }, m));
   save(); $('#memDlg').classList.remove('on'); toast('انحفظ تسميع ' + s.name); renderAll(); scheduleSync();
 }
-function delMem() {
-  if (!confirm('حذف هذا التسميع؟')) return;
+async function delMem() {
+  if (!(await askConfirm('حذف التسميع؟', 'رح ينحذف تسميع هالطالب لهاليوم.', 'نعم، احذف'))) return;
   if (S.mem[mdDate]) delete S.mem[mdDate][mdId];
   S.queue.push({ op: 'delmem', date: mdDate, id: mdId });
   save(); $('#memDlg').classList.remove('on'); renderAll(); scheduleSync();
 }
 let pfId = '';
 function profileData(id) {
-  const days = Object.keys(S.att).filter(d => Object.keys(S.att[d]).length).sort();
+  const s = byId(id) || { id }, md = mosqueDays(mqOf(s));
+  const days = md.filter(d => (S.att[d] || {})[id] || (isClosedL(d, mqOf(s)) && (!s.joined || d > s.joined)));
   const pres = days.filter(d => S.att[d][id]);
   return { days, pres, abs: days.filter(d => !S.att[d][id]), hist: memHist(id), done: memDone(id) };
 }
@@ -610,7 +675,8 @@ function mosqueDays(m) {
   return Object.keys(S.att).filter(d => Object.keys(S.att[d]).some(id => ids.has(id))).sort();
 }
 function statsOf(s, cache) {
-  const m = mqOf(s); const days = cache[m] || (cache[m] = mosqueDays(m));
+  const m = mqOf(s); const md = cache[m] || (cache[m] = mosqueDays(m));
+  const days = md.filter(d => (S.att[d] || {})[s.id] || (isClosedL(d, m) && (!s.joined || d > s.joined)));
   const lv = { 'ممتاز': 0, 'جيد': 0, 'متوسط': 0, 'لم يحفظ': 0 }; let pres = 0;
   const rows = days.map(d => { const t = (S.att[d] || {})[s.id], x = (S.mem[d] || {})[s.id]; if (t) pres++; return { d, t: t || '', x: x || null }; });
   for (const d in S.mem) { const x = S.mem[d][s.id]; if (x) { if (lv[x.lvl] !== undefined) lv[x.lvl]++; if (!days.includes(d)) rows.push({ d, t: '', x }); } }
@@ -644,7 +710,8 @@ function renderRep() {
   $('#sumT').innerHTML = '<tr><th>الطالب</th><th class="num">حضور</th><th class="num">غياب</th><th class="num">النسبة</th><th class="num">أحاديث</th><th class="num">ممتاز</th><th class="num">جيد</th><th class="num">متوسط</th><th class="num">لم يحفظ</th></tr>' +
     st.map(({ s, x }) => `<tr><td>${esc(s.name)}</td><td class="num">${x.pres}</td><td class="num">${x.abs}</td><td class="num">${x.rate}%</td><td class="num">${x.h}</td><td class="num">${x.lv['ممتاز']}</td><td class="num">${x.lv['جيد']}</td><td class="num">${x.lv['متوسط']}</td><td class="num">${x.lv['لم يحفظ']}</td></tr>`).join('');
   const d = $('#repDate').value || today(), day = S.att[d] || {}, all = scoped(m), n = all.length, p = all.filter(s => day[s.id]).length;
-  $('#rP').textContent = p; $('#rA').textContent = n - p; $('#rR').textContent = (n ? Math.round(p * 100 / n) : 0) + '%';
+  const absN = all.filter(s => dayStatus(s, d, day[s.id]) === 'غائب').length, past = !all.some(s => dayStatus(s, d, day[s.id]) === 'لسا ما حضر');
+  $('#rP').textContent = p; $('#rA').textContent = past ? absN : n - p; $('#rA').nextSibling.textContent = past ? 'غائب' : 'لسا ما حضر'; $('#rR').textContent = (n ? Math.round(p * 100 / n) : 0) + '%';
 }
 function renderMosques() {
   const lock = !S.admin;
@@ -663,17 +730,47 @@ async function refreshAll(force) {
   try {
     if (S.queue.length) await sync();
     const j = await api({ action: 'all' }); lastAll = Date.now();
-    if (j.maxIds) S.maxIds = j.maxIds; if (!S.queue.length) { S.att = j.att || {}; S.mem = j.mem || {}; if (Array.isArray(j.students)) S.students = j.students; if (Array.isArray(j.mosques) && j.mosques.length) S.mosques = j.mosques; save(); renderAll(); }
+    if (j.maxIds) S.maxIds = j.maxIds; if (!S.queue.length) { if (j.closed) S.closed = j.closed; S.att = j.att || {}; S.mem = j.mem || {}; if (Array.isArray(j.students)) S.students = j.students; if (Array.isArray(j.mosques) && j.mosques.length) S.mosques = j.mosques; save(); renderAll(); }
   } catch (e) {}
 }
-function renderAll() { renderMosques(); renderHead(); renderAtt(); renderMem(); renderStudents(); renderRep(); updSync(); }
+/* ---------- جلسة اليوم ---------- */
+function sesMosques() { return S.myMosque ? [S.myMosque] : S.mosques.map(m => m.no); }
+function renderSession() {
+  const d = workDate(), ms = sesMosques(), list = scoped(), day = S.att[d] || {};
+  const closedAll = ms.length && ms.every(m => (S.closed[d] || {})[m]), auto = d < today();
+  const p = list.filter(s => day[s.id]).length, pend = list.filter(s => dayStatus(s, d, day[s.id]) === 'لسا ما حضر').length, ab = list.filter(s => dayStatus(s, d, day[s.id]) === 'غائب').length;
+  const t = ms.map(m => (S.closed[d] || {})[m]).filter(Boolean)[0];
+  $('#sessBox').classList.toggle('done', closedAll || auto);
+  $('#sessInfo').textContent = (closedAll || auto)
+    ? (auto && !closedAll ? 'هاليوم خلص، فاللي ما انمسح انحسب غائب.' : 'الجلسة منتهية' + (t && t !== '✓' ? ' الساعة ' + t : '') + '.') + ' حاضر ' + p + ' · غائب ' + ab + '. أي طالب بيجي متأخر امسحه عادي وبيصير حاضر.'
+    : 'حاضر ' + p + ' · لسا ما حضر ' + pend + '. لما تخلص المسح اضغط "إنهاء الجلسة" لينحسب الباقي غائب. الحاضر ما بيرجع غائب أبدًا.';
+  $('#closeSes').style.display = closedAll || auto ? 'none' : '';
+  $('#reopenSes').style.display = closedAll && !auto ? '' : 'none';
+  $('#sesPdf').style.display = closedAll || auto ? '' : 'none';
+}
+async function closeSession() {
+  const d = workDate(), ms = sesMosques(); if (!ms.length) { toast('اختار مسجد الجهاز من الإعدادات', true); return; }
+  const list = scoped(), day = S.att[d] || {};
+  const pend = list.filter(s => dayStatus(s, d, day[s.id]) === 'لسا ما حضر').length, p = list.filter(s => day[s.id]).length;
+  if (!(await askConfirm('إنهاء الجلسة؟', prettyDate(d) + (S.myMosque ? ' — ' + mqName(S.myMosque) : ' — كل المساجد') + '\n\nالحاضرين (' + p + ') بيضلوا حاضرين.\nاللي ما انمسحوا (' + pend + ') بيصيروا غائبين.\n\nإذا إجا حدا متأخر بتمسحه عادي.', 'نعم، أنهِ الجلسة'))) return;
+  const tm = nowT();
+  ms.forEach(m => { (S.closed[d] = S.closed[d] || {})[m] = tm; S.queue.push({ op: 'close', date: d, mosque: m, time: tm, device: S.device || '' }); });
+  save(); renderAll(); scheduleSync(); toast('انتهت الجلسة ✓');
+}
+async function reopenSession() {
+  const d = workDate(); if (!(await askConfirm('إعادة فتح الجلسة؟', 'الغائبين بيرجعوا "لسا ما حضر"، والحاضرين ما بيتأثروا.', 'نعم، افتحها'))) return;
+  sesMosques().forEach(m => { if (S.closed[d]) delete S.closed[d][m]; S.queue.push({ op: 'reopen', date: d, mosque: m }); });
+  save(); renderAll(); scheduleSync();
+}
+function renderAll() { renderMosques(); renderSession(); renderHead(); renderAtt(); renderMem(); renderStudents(); renderRep(); updSync(); }
 
 /* ---------- الطلاب ---------- */
 function addStudent(name, group, m) {
   name = (name || '').trim(); group = (group || '').trim(); if (!name) return null;
   m = Number(m) || 1;
-  const s = { id: nextId(m), name, group, mosque: m }; S.students.push(s);
-  S.queue.push({ op: 'student', isNew: true, id: s.id, name, group, mosque: m }); return s;
+  const wd = workDate(), joined = wd < today() ? wd : today();
+  const s = { id: nextId(m), name, group, mosque: m, joined }; S.students.push(s);
+  S.queue.push({ op: 'student', isNew: true, id: s.id, name, group, mosque: m, joined }); return s;
 }
 $('#stAdd').onclick = () => { const s = addStudent($('#stName').value, $('#stGroup').value, $('#stMq').value); if (!s) { toast('اكتب الاسم', true); return; } save(); $('#stName').value = ''; toast('انضاف ' + s.name + ' برقم ' + s.id); renderAll(); scheduleSync(); };
 $('#bulkAdd').onclick = () => {
@@ -684,7 +781,7 @@ $('#bulkAdd').onclick = () => {
 $('#stList').onclick = e => {
   const pf = e.target.closest('[data-pf]'); if (pf) { openProfile(pf.dataset.pf); return; }
   const del = e.target.closest('[data-del]'), ren = e.target.closest('[data-ren]');
-  if (del) { const s = byId(del.dataset.del); if (s && confirm('حذف ' + s.name + '؟\nرقمه (' + s.id + ') ما رح ينعطى لحدا تاني، وسجله بيضل محفوظ بالجدول (حالته: محذوف).')) { (S.deletedIds = S.deletedIds || []).push(s.id); S.students = S.students.filter(x => x !== s); S.queue.push({ op: 'delstudent', id: s.id }); save(); renderAll(); scheduleSync(); } }
+  if (del) { const s = byId(del.dataset.del); if (!s) return; askConfirm('حذف ' + s.name + '؟', 'رقمه (' + s.id + ') ما رح ينعطى لحدا تاني، وسجله بيضل محفوظ بالجدول (حالته: محذوف).', 'نعم، احذف').then(ok => { if (!ok) return; (S.deletedIds = S.deletedIds || []).push(s.id); S.students = S.students.filter(x => x !== s); S.queue.push({ op: 'delstudent', id: s.id }); save(); renderAll(); scheduleSync(); }); }
   if (ren) { const s = byId(ren.dataset.ren); if (!s) return; const nm = prompt('الاسم', s.name); if (nm === null || !nm.trim()) return; const gr = prompt('المجموعة', s.group || ''); s.name = nm.trim(); s.group = (gr || '').trim(); S.queue.push({ op: 'student', id: s.id, name: s.name, group: s.group, mosque: mqOf(s) }); save(); renderAll(); scheduleSync(); }
 };
 $('#stQ').oninput = renderStudents;
@@ -693,6 +790,7 @@ $('#stQ').oninput = renderStudents;
 function renderBarcodes(root) {
   root.querySelectorAll('svg[data-bc]').forEach(el => { try { JsBarcode(el, el.dataset.bc, { format: 'CODE128', displayValue: false, margin: 0, height: 40, width: 2 }); } catch (e) {} });
 }
+const dayStatus = (s, d, t) => t ? 'حاضر' : (s.joined && d <= s.joined) ? 'جديد' : isClosedL(d, mqOf(s)) ? 'غائب' : 'لسا ما حضر';
 function dayRows(d) { const day = S.att[d] || {}, mm = S.mem[d] || {}; return scoped(Number($('#rMq').value) || 0).map(s => ({ s, t: day[s.id] || '', m: mm[s.id] || null })); }
 const repHead = (t, sub) => `<div class="rep"><h1>حملة فرسان الفجر — ${t}</h1><h2>${sub}</h2>`;
 function docFor(kind) {
@@ -700,9 +798,9 @@ function docFor(kind) {
     const d = $('#repDate').value || today(), rows = dayRows(d), p = rows.filter(r => r.t).length, m = rows.filter(r => r.m).length;
     return {
       name: 'حضور ' + d, landscape: true,
-      html: repHead('تقرير الحضور والتسميع', `${esc(prettyDate(d))} (${esc(d)}) · حاضر ${p} من ${rows.length} · غائب ${rows.length - p} · سمّع ${m}`) +
-        `<table><tr><th>#</th><th>الاسم</th><th>المجموعة</th><th>الحضور</th><th>الوقت</th><th>الحديث</th><th>المستوى</th><th>ملاحظات</th></tr>${rows.map((r, i) => `<tr class="${r.t ? '' : 'ab'}"><td>${i + 1}</td><td>${esc(r.s.name)}</td><td>${esc(r.s.group || '')}</td><td>${r.t ? 'حاضر' : 'غائب'}</td><td>${esc(r.t)}</td><td>${r.m ? esc(r.m.h + '. ' + (HADITH[r.m.h - 1] || '')) : ''}</td><td>${r.m ? esc(r.m.lvl) : ''}</td><td>${r.m ? esc(r.m.note || '') : ''}</td></tr>`).join('')}</table></div>`,
-      sheets: [{ name: 'تقرير ' + d, cols: [22, 8, 14, 8, 8, 8, 34, 10, 30, 14], aoa: [['الاسم', 'الرقم', 'المجموعة', 'الحضور', 'الوقت', 'رقم الحديث', 'الحديث', 'المستوى', 'ملاحظات', 'الأستاذ'], ...rows.map(r => [r.s.name, r.s.id, r.s.group || '', r.t ? 'حاضر' : 'غائب', r.t, r.m ? r.m.h : '', r.m ? HADITH[r.m.h - 1] || '' : '', r.m ? r.m.lvl : '', r.m ? r.m.note || '' : '', r.m ? r.m.by || '' : ''])] }]
+      html: repHead('تقرير الحضور والتسميع', `${esc(prettyDate(d))} (${esc(d)}) · حاضر ${p} من ${rows.length} · ${'غائب ' + rows.filter(r => dayStatus(r.s, d, r.t) === 'غائب').length + (rows.some(r => dayStatus(r.s, d, r.t) === 'لسا ما حضر') ? ' · لسا ما حضر ' + rows.filter(r => dayStatus(r.s, d, r.t) === 'لسا ما حضر').length : '')} · سمّع ${m}`) +
+        `<table><tr><th>#</th><th>الاسم</th><th>المجموعة</th><th>الحضور</th><th>الوقت</th><th>الحديث</th><th>المستوى</th><th>ملاحظات</th></tr>${rows.map((r, i) => `<tr class="${dayStatus(r.s, d, r.t) === 'غائب' ? 'ab' : ''}"><td>${i + 1}</td><td>${esc(r.s.name)}</td><td>${esc(r.s.group || '')}</td><td>${dayStatus(r.s, d, r.t)}</td><td>${esc(r.t)}</td><td>${r.m ? esc(r.m.h + '. ' + (HADITH[r.m.h - 1] || '')) : ''}</td><td>${r.m ? esc(r.m.lvl) : ''}</td><td>${r.m ? esc(r.m.note || '') : ''}</td></tr>`).join('')}</table></div>`,
+      sheets: [{ name: 'تقرير ' + d, cols: [22, 8, 14, 8, 8, 8, 34, 10, 30, 14], aoa: [['الاسم', 'الرقم', 'المجموعة', 'الحضور', 'الوقت', 'رقم الحديث', 'الحديث', 'المستوى', 'ملاحظات', 'الأستاذ'], ...rows.map(r => [r.s.name, r.s.id, r.s.group || '', dayStatus(r.s, d, r.t), r.t, r.m ? r.m.h : '', r.m ? HADITH[r.m.h - 1] || '' : '', r.m ? r.m.lvl : '', r.m ? r.m.note || '' : '', r.m ? r.m.by || '' : ''])] }]
     };
   }
   if (kind === 'sum' || kind === 'students') {
@@ -856,7 +954,11 @@ $('#manualKb').onclick =() => { const k = $('#kb'); k.setAttribute('inputmode', 
 $('#attDate').onchange = () => { renderAtt(); if (S.url) sync($('#attDate').value); };
 $('#attQ').oninput = renderAtt;
 $('#attF').onclick = e => { const b = e.target.closest('button'); if (!b) return; attF = b.dataset.f; document.querySelectorAll('#attF button').forEach(x => x.classList.toggle('on', x === b)); renderAtt(); };
-$('#attList').onclick = e => { const b = e.target.closest('[data-tog]'); if (!b) return; const d = $('#attDate').value || today(); setPresent(b.dataset.tog, d, !(S.att[d] || {})[b.dataset.tog]); };
+$('#attList').onclick = async e => {
+  const b = e.target.closest('[data-tog]'); if (!b) return; const d = $('#attDate').value || today(), id = b.dataset.tog, on = !(S.att[d] || {})[id];
+  if (!on) { const s = byId(id); if (!(await askConfirm('إلغاء الحضور؟', 'متأكد بدك تلغي حضور ' + (s ? s.name : id) + ' بتاريخ ' + prettyDate(d) + '؟', 'نعم، الغِ الحضور'))) return; }
+  setPresent(id, d, on);
+};
 $('#memDate').onchange = () => { renderMem(); if (S.url) sync($('#memDate').value); };
 $('#memQ').oninput = renderMem;
 $('#memQ').addEventListener('keydown', e => { if (e.key !== 'Enter') return; e.preventDefault(); const code = normDigits(e.target.value).trim(); if (byId(code)) { e.target.value = ''; renderMem(); openMem(code); } });
@@ -892,6 +994,10 @@ function setWorkDate(d) { $('#wd').value = d; $('#attDate').value = d; $('#memDa
 $('#wd').onchange = () => setWorkDate($('#wd').value || today());
 $('#wdToday').onclick = () => setWorkDate(today());
 $('#undo').onclick = doUndo;
+document.addEventListener('click', e => { const x = e.target.closest('[data-beep]'); if (x) beep(x.dataset.beep); });
+$('#closeSes').onclick = closeSession;
+$('#reopenSes').onclick = reopenSession;
+$('#sesPdf').onclick = e => { $('#repDate').value = workDate(); $('#rMq').value = String(S.myMosque); renderRep(); runAct('day', 'sharePdf', e.currentTarget); };
 $('#myMq').onchange = () => { S.myMosque = Number($('#myMq').value) || 0; save(); $('#rMq').value = String(S.myMosque); renderAll(); renderNameRes(); toast('مسجد الجهاز: ' + mqName(S.myMosque)); };
 $('#addMq').onclick = () => {
   const name = $('#newMq').value.trim(); if (!name) { toast('اكتب اسم المسجد', true); return; }

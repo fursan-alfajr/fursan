@@ -100,7 +100,7 @@ td.num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
 .noshare [data-act^=share]{display:none}
 .noshare .acts .btn.alt{background:var(--night);color:#fff}
 .btn:disabled{opacity:.6}
-.pdfbox{position:fixed;left:-20000px;top:0;background:#fff;color:#000;font-family:Tajawal,Tahoma,sans-serif;padding:4px}
+.pdfbox{position:absolute;left:-20000px;top:0;overflow:hidden;height:0}
 #ready{position:fixed;inset-inline:12px;bottom:calc(76px + env(safe-area-inset-bottom));background:#fff;border:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.18);border-radius:16px;padding:10px 12px;display:none;align-items:center;gap:10px;z-index:9}
 #ready.on{display:flex}#ready span{flex:1;font-size:15px}
 #print{display:none}
@@ -591,19 +591,24 @@ function docFor(kind) {
 }
 async function makePdf(D) {
   if (!window.html2pdf) throw new Error('مكتبة PDF ما تحمّلت، افتح التطبيق مرة مع إنترنت');
-  const box = document.createElement('div');
-  box.className = 'pdfbox'; box.dir = 'rtl'; box.style.width = (D.landscape ? 1080 : 760) + 'px'; box.innerHTML = D.html;
-  document.body.appendChild(box); renderBarcodes(box);
+  // الغلاف بره الشاشة، والمحتوى الداخلي (اللي بينطبع) بدون أي إزاحة، لأنه المكتبة بتنسخه لحاله
+  const wrap = document.createElement('div'); wrap.className = 'pdfbox';
+  const box = document.createElement('div'); box.dir = 'rtl';
+  const W = D.landscape ? 1080 : 760;
+  box.style.cssText = 'width:' + W + 'px;background:#fff;color:#000;font-family:Tajawal,Tahoma,sans-serif;padding:4px';
+  box.innerHTML = D.html; wrap.appendChild(box);
+  document.body.appendChild(wrap); renderBarcodes(box);
   try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
+  const sx = window.scrollX, sy = window.scrollY; window.scrollTo(0, 0);
   try {
     return await html2pdf().set({
       margin: [8, 8, 8, 8], filename: D.name + '.pdf',
       image: { type: 'jpeg', quality: 0.95 },
-      html2canvas: { scale: 2, backgroundColor: '#ffffff', windowWidth: box.offsetWidth },
+      html2canvas: { scale: 2, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0, windowWidth: W + 40, width: W },
       jsPDF: { unit: 'mm', format: 'a4', orientation: D.landscape ? 'landscape' : 'portrait' },
       pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', '.idc'] }
     }).from(box).outputPdf('blob');
-  } finally { box.remove(); }
+  } finally { wrap.remove(); window.scrollTo(sx, sy); }
 }
 function makeXlsx(sheets) {
   if (!window.XLSX) throw new Error('مكتبة Excel ما تحمّلت، افتح التطبيق مرة مع إنترنت');
